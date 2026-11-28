@@ -15,6 +15,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added a game test harness scenario that checks a low-level wizard can't cast the realm spells above his level. [#91](https://github.com/birthrightnet/BirP/issues/91)
 - Added an F11 "Check level items" debug action and game test harness scenarios that put each level increasing item on and off, in and out of combat, on a battlefield and by hand, checking THAC0, hit points and spells. [#67](https://github.com/birthrightnet/BirP/issues/67)
 
+### Changed
+
+- Reworked custom adventures into a containerized format: each adventure now has its own `ADVENTUR\<Name>` folder containing its resource file, textures, preview image, description, and WAD. New `[Title]` and `[Realm]` fields in the scene file allow custom titles and setting the realm location as hard-coded adventures already have. [#140](https://github.com/birthrightnet/BirP/issues/140)
+
 ### Fixed
 
 - Fixed realm spells being castable below the caster level the manual requires, for computer rulers too. [#91](https://github.com/birthrightnet/BirP/issues/91)

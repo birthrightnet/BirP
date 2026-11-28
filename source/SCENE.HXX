@@ -64,6 +64,7 @@
 
 #define MAX_SCENE_FILES	100
 #define SCENEFILE_PATH	"SCENES\\"
+#define CUSTOM_SCENEFILE_PATH "ADVENTUR\\"
 #define SCENEFILE_EXT	".SCN"
 
 /* ------------------------------------------------------------------------
@@ -88,10 +89,12 @@ public:
 	} SCENE_TYPE;
 	
 	typedef struct _scene_data {
-		SCENE_TYPE	SceneType;
-		SHORT			sSceneDiff;
-		CHAR			szSceneDesc[128];
-		CHAR			szWadName[13];
+		SCENE_TYPE SceneType;
+		SHORT      sSceneDiff;
+		CHAR       szSceneDesc[128];
+		CHAR       szWadName[13];
+		CHAR       szTitle[64];
+		LONG       lRealm;
 	} SCENE_DATA;
 	
 	void mfInitializeData();
@@ -259,7 +262,9 @@ LONG mfReadUserWad(FILE *fp, SCENE::SCENE_DATA *SceneData );
 LONG mfReadUserType(FILE *fp, SCENE::SCENE_DATA *SceneData );
 LONG mfReadUserDescription(FILE *fp, SCENE::SCENE_DATA *SceneData );
 LONG mfReadUserDifficulty(FILE *fp, SCENE::SCENE_DATA *SceneData );
-	
+LONG mfReadUserTitle(FILE *fp, SCENE::SCENE_DATA *SceneData);
+LONG mfReadUserRealm(FILE *fp, SCENE::SCENE_DATA *SceneData);
+
 /* ------------------------------------------------------------------------
    inline functions   
    ------------------------------------------------------------------------ */
