@@ -24,6 +24,7 @@
 
 #include "scene.hxx"
 #include "aipath.hxx"
+#include "advcont.h"
 
 #include "system.h"
 #include "engine.h"
@@ -43,6 +44,9 @@
 #include "scnplace.hxx"
 #include "scnsctor.hxx"
 #include "strenum.h"
+#include "multimap.hxx"
+#include "vector.hxx"
+#include "advprep.hxx"
 
 /* ------------------------------------------------------------------------
    Notes
@@ -68,6 +72,7 @@ extern BOOL IsRelicFound( SHORT PlacesIndex );
    Global Variables
    ------------------------------------------------------------------------ */
 
+extern DECL_VECTOR_CLASS_S(ADV_SITE, advsite, MAX_SITES);
 
 // GWP char *EXIT_POINT::fcpDefaultScene = "worldmap";
 char *EXIT_POINT::fcpDefaultScene = "castle";
@@ -374,17 +379,22 @@ void SCENE::mfReadSceneFile(char *szName,
                             LONG playerStartLocation)
 {
 	FILE *fp;
-	//GEH char cpSceneFileName[20] = {"scenes\\"};
-	char cpSceneFileName[20] = { SCENEFILE_PATH };
+	char  cpSceneFileName[64];
 	char cpBuffer[128];
 	LONG fileResult;
 	BOOL WadSeen = FALSE;
 
 	logInfo("Loading scene %s", szName);
 
-	strcat(cpSceneFileName, szName);
-	//GEH strcat(cpSceneFileName, ".scn");
-	strcat(cpSceneFileName, SCENEFILE_EXT);
+	if (iAdventureSiteIndex >= MAX_SITES)
+	{
+		sprintf(cpSceneFileName, "%s%s\\%s%s", CUSTOM_SCENEFILE_PATH,
+		        advsite[iAdventureSiteIndex].name, szName, SCENEFILE_EXT);
+	}
+	else
+	{
+		sprintf(cpSceneFileName, "%s%s%s", SCENEFILE_PATH, szName, SCENEFILE_EXT);
+	}
 
 	fp = FileOpen(cpSceneFileName,"r");
 
@@ -546,12 +556,15 @@ SCENE::SCENE_TYPE mfReadUserSceneData(
 	LONG fileResult;
 	SCENE::SCENE_TYPE	SceneType = SCENE::GAME_SCENE;
 
+	SceneData->szTitle[0] = 0;
+	SceneData->lRealm = REALM::MONSTERS;
+
 	fp = FileOpen(cpScenePath,"r");
 
 	if (fp == NULL)
 	{
 		fatal_error("SCENE::mfReadSceneFile Unable to open scene file %s\n",
-	                                                      cpScenePath);
+		            cpScenePath);
 		return SceneType;
 	}
 
@@ -580,6 +593,14 @@ SCENE::SCENE_TYPE mfReadUserSceneData(
 			if (strcmp(cpBuffer, "[Difficulty]") == 0)
 			{
 				fileResult = mfReadUserDifficulty(fp, SceneData);
+			}
+			else if (strcmp(cpBuffer, "[Title]") == 0)
+			{
+				fileResult = mfReadUserTitle(fp, SceneData);
+			}
+			else if (strcmp(cpBuffer, "[Realm]") == 0)
+			{
+				fileResult = mfReadUserRealm(fp, SceneData);
 			}
 		}
 
@@ -790,8 +811,6 @@ LONG SCENE::mfReadNotes(FILE *fp)
 
 }
 
-
-
 /* ========================================================================
    Function    - mfReadWad
    Description - Read the Wad section of the scene file.
@@ -800,11 +819,28 @@ LONG SCENE::mfReadNotes(FILE *fp)
 LONG SCENE::mfReadWad(FILE *fp,
                       LONG playerStartLocation)
 {
-	char cpBuffer[40] = { "wads\\" };
+	char cpBuffer[64];
+	LONG cPrefixLen;
 
-	const LONG Result = GetNextLine(fp, &cpBuffer[5], sizeof(cpBuffer) - 5);
+	if (iAdventureSiteIndex >= MAX_SITES)
+	{
+		sprintf(cpBuffer, "%s%s\\", CUSTOM_SCENEFILE_PATH, advsite[iAdventureSiteIndex].name);
+	}
+	else
+	{
+		strcpy(cpBuffer, "wads\\");
+	}
+	cPrefixLen = strlen(cpBuffer);
+
+	const LONG Result = GetNextLine(fp, &cpBuffer[cPrefixLen], sizeof(cpBuffer) - cPrefixLen);
 	if (Result != EOF)
 	{
+		if (iAdventureSiteIndex >= MAX_SITES && !IsSafeAdvPathComponent(&cpBuffer[cPrefixLen]))
+		{
+			logError("SCENE::mfReadWad rejected unsafe wad filename %s", &cpBuffer[cPrefixLen]);
+			return Result;
+		}
+
 		// Free any previous sector graph before the old WAD data is purged.
 		FreeSectorGraph();
 
@@ -2395,6 +2431,51 @@ LONG mfReadUserDifficulty(FILE *fp, SCENE::SCENE_DATA *SceneData )
 		LONG	SceneDiff;
 		sscanf(cpBuffer, "%ld", &SceneDiff);
 		SceneData->sSceneDiff = (SHORT)SceneDiff;
+	}
+
+	return Result;
+}
+
+/* ========================================================================
+   Function    - mfReadUserTitle
+   Description - Read the Title section of the scene file.
+   Returns     -
+   ======================================================================== */
+LONG mfReadUserTitle(FILE *fp, SCENE::SCENE_DATA *SceneData)
+{
+	char cpBuffer[64];
+	LONG Result;
+
+	Result = GetNextLine(fp, cpBuffer, sizeof(cpBuffer));
+	if (Result != EOF)
+	{
+		strncpy(SceneData->szTitle, cpBuffer, sizeof(SceneData->szTitle) - 1);
+		SceneData->szTitle[sizeof(SceneData->szTitle) - 1] = 0;
+	}
+
+	return Result;
+}
+
+/* ========================================================================
+   Function    - mfReadUserRealm
+   Description - Read the Realm section of the scene file.
+   Returns     -
+   ======================================================================== */
+LONG mfReadUserRealm(FILE *fp, SCENE::SCENE_DATA *SceneData)
+{
+	char  cpBuffer[64];
+	char *cpEnd;
+	LONG  Result;
+	long  lRealm;
+
+	Result = GetNextLine(fp, cpBuffer, sizeof(cpBuffer));
+	if (Result != EOF)
+	{
+		lRealm = strtol(cpBuffer, &cpEnd, 10);
+		if (cpEnd != cpBuffer && lRealm >= 0 && lRealm < LAND_REALM_COUNT)
+		{
+			SceneData->lRealm = lRealm;
+		}
 	}
 
 	return Result;

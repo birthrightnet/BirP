@@ -15,6 +15,7 @@
    ------------------------------------------------------------------------ */
 
 #include <stdio.h>
+#include <io.h>
 #if defined(_WINDOWS)
 #include <windows.h>
 #endif
@@ -45,6 +46,7 @@
 #include "describe.hxx"
 #include "advprep.hxx"
 #include "places.hxx"
+#include "scene.hxx"
 
 #ifdef _WINDOWS
 #include ".\winsys\mulplay.hxx"
@@ -90,7 +92,8 @@ DEFINE_VECTOR_CLASS(SHORT,SiteList);
 DEFINE_VECTOR_DATA_S(SHORT,Adventures,LIST_SIZE);
 DEFINE_VECTOR_CLASS(SHORT,Adventures);
 
-SHORT			iAdventureSiteIndex;
+SHORT        iAdventureSiteIndex;
+static SHORT hMountedAdvResFile = fERROR;
 
 static SHORT	iLocalCheck[2];
 
@@ -138,6 +141,8 @@ static void TogglePartyCheck(LONG i, LONG);
 static void DescribeAdvPrep(void);
 static void AdvPrepIncTut(LONG, LONG);
 static void MagicPrep(SHORT AdvIndex);
+static void MountAdvResFile(SHORT iSiteIndex);
+static void UnmountAdvResFile(void);
 
 void BuildAdventureList(void);
 
@@ -251,6 +256,52 @@ void AdventurePrep(void)
 }
 
 /* ========================================================================
+   Function    - MountAdvResFile
+   Description - If iSiteIndex is a custom adventure, load it's .RES file
+                 if it isn't loaded already.
+   Returns     -
+   ======================================================================== */
+static void MountAdvResFile(SHORT iSiteIndex)
+{
+	char szResFileName[13];
+	char szFullPath[_MAX_PATH];
+
+	// Not a custom adventure and therefore uses the built-in .RES files.
+	if (iSiteIndex < MAX_SITES)
+		return;
+
+	sprintf(szResFileName, "%s.RES", advsite[iSiteIndex].name);
+
+	if (hMountedAdvResFile != fERROR &&
+	    0 == stricmp(gszResFileNames[hMountedAdvResFile], szResFileName))
+	{
+		return; // Already mounted
+	}
+
+	UnmountAdvResFile();
+
+	sprintf(szFullPath, "%s%s\\%s", CUSTOM_SCENEFILE_PATH,
+	        advsite[iSiteIndex].name, szResFileName);
+
+	hMountedAdvResFile = OpenResFileAtPath(szFullPath, szResFileName);
+}
+
+/* ========================================================================
+   Function    - UnmountAdvResFile
+   Description - Releases whichever custom adventure's .RES file is
+                 currently mounted, if any.
+   Returns     -
+   ======================================================================== */
+static void UnmountAdvResFile(void)
+{
+	if (hMountedAdvResFile != fERROR)
+	{
+		ReleaseResFile(hMountedAdvResFile);
+		hMountedAdvResFile = fERROR;
+	}
+}
+
+/* ========================================================================
    Function    - AdvPrepPaint
    Description -
    Returns     -
@@ -297,6 +348,10 @@ void AdvPrepPaint (LONG MenuCombo, LONG )
 		if ( iPlacename != -1 )
 		{
 			gprint_text(x, y, place_names[iPlacename], color);
+		}
+		else if (advsite[SiteList[i]].szTitle[0] != 0)
+		{
+			gprint_text(x, y, advsite[SiteList[i]].szTitle, color);
 		}
 		else
 		{
@@ -427,15 +482,27 @@ void AdvPrepPaint (LONG MenuCombo, LONG )
 	
 	if (SiteList[iSite] != fERROR)
 	{
+		char cpTextPath[200];
+
+		MountAdvResFile(SiteList[iSite]);
+
 		// clear the buffer
 		memset(&textbuf[0], 0, sizeof(textbuf));
-		
-		sprintf(buffer,"%sTEXT\\%s.txt", InstallPath, advsite[SiteList[iSite]].name);
-		in = FileOpen(buffer, "r");
+
+		if (SiteList[iSite] >= MAX_SITES)
+		{
+			sprintf(cpTextPath, "%s%s%s\\%s.txt", InstallPath, CUSTOM_SCENEFILE_PATH,
+			        advsite[SiteList[iSite]].name, advsite[SiteList[iSite]].name);
+		}
+		else
+		{
+			sprintf(cpTextPath, "%sTEXT\\%s.txt", InstallPath, advsite[SiteList[iSite]].name);
+		}
+		in = FileOpen(cpTextPath, "r");
 		if(in == NULL)
 		{
-			sprintf(buffer,"%sTEXT\\usertext.txt", InstallPath );
-			in = FileOpen(buffer, "r");
+			sprintf(cpTextPath, "%sTEXT\\usertext.txt", InstallPath);
+			in = FileOpen(cpTextPath, "r");
 		}
 		
 		if(in != NULL)
@@ -458,9 +525,30 @@ void AdvPrepPaint (LONG MenuCombo, LONG )
 			
 			gprint_text(224, 281, textbuf, DKBROWN);
 		}
-		
-		sprintf(textbuf,"UI\\ADVSCN\\%s.pcx", advsite[SiteList[iSite]].name);
-		iBitm = GetResourceStd (textbuf, FALSE);
+
+		if (SiteList[iSite] >= MAX_SITES)
+		{
+			sprintf(textbuf, "%s%s\\%s.PCX", CUSTOM_SCENEFILE_PATH,
+			        advsite[SiteList[iSite]].name, advsite[SiteList[iSite]].name);
+			if (access(textbuf, 0) == 0)
+			{
+				iBitm = GetResourceStd(textbuf, FALSE);
+			}
+			else
+			{
+				sprintf(textbuf, "%s.PCX", advsite[SiteList[iSite]].name);
+				iBitm = GetResourceStd(textbuf, FALSE);
+			}
+		}
+		else
+		{
+			sprintf(textbuf, "%s.PCX", advsite[SiteList[iSite]].name);
+			iBitm = GetResourceStd(textbuf, FALSE);
+		}
+		if (iBitm != fERROR && !IsPointerGood(BLKPTR(iBitm)))
+		{
+			iBitm = fERROR;
+		}
 		if (iBitm != fERROR)
 		{
 			DrawBitmap (224, 52, iBitm, 0, 0, 400, 220 );
@@ -759,7 +847,8 @@ void AdvPrepDone (LONG MenuCombo, LONG )
 		
 		iAdventureSiteIndex = SiteList[iSite];
 		iSiteChosen = advsite[iAdventureSiteIndex].iPlaces;
-		
+		MountAdvResFile(iAdventureSiteIndex);
+
 		// let the scene manager know who's going, and where
 		
 		SCENE_MGR::Aggressor = (REALM::REALM_TYPE) advsite[iAdventureSiteIndex].realm;
@@ -830,7 +919,9 @@ void AdvPrepCancel (LONG MenuCombo, LONG )
 		// Keep lieutenant action context active when backing out of adventure setup.
 
 		DataAreaMode (ACTN_MODE, 0);
-		
+
+		UnmountAdvResFile();
+
 		fPractice = FALSE;
 		fFreezeDomainUI = FALSE;
 		sMenusUp = 0;
@@ -1107,22 +1198,24 @@ static void MagicPrep(SHORT AdvIndex)
 void AdvPrepReturn(LONG, LONG)
 {
 	LONG	who, me;	  // loop index, unit# of selection
-    
-    for (who=0; who < LIST_SIZE; ++who)
-    {
-    	if (inParty[who])
-    	{
-    		if (Adventures[who] == -1)
-    			continue;
-    			
-    		me = regents[Adventures[who]].mfGetunit();
-    		if (units[me].province == NO_PROVINCE)
-    		{
-		    	units[me].province = units[me].DestProvince;
-		    	units[me].DestProvince = NO_PROVINCE;
-    		}	
-    	}
-    }
+
+	UnmountAdvResFile();
+
+	for (who = 0; who < LIST_SIZE; ++who)
+	{
+		if (inParty[who])
+		{
+			if (Adventures[who] == -1)
+				continue;
+
+			me = regents[Adventures[who]].mfGetunit();
+			if (units[me].province == NO_PROVINCE)
+			{
+				units[me].province = units[me].DestProvince;
+				units[me].DestProvince = NO_PROVINCE;
+			}
+		}
+	}
 
 	++TutorialActionNumber;
 	TutorialScreenNumber = 0;

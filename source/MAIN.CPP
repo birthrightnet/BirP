@@ -905,7 +905,7 @@ void GameMain(void)
 	//-----------------------
 	// load user scenes
 	//-----------------------
-	FindUserSceneFiles ( SCENEFILE_PATH, SCENEFILE_EXT );
+	FindUserSceneFiles(CUSTOM_SCENEFILE_PATH, SCENEFILE_EXT);
 
 	//-----------------------
 	// Register resources here.
