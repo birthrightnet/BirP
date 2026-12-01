@@ -217,6 +217,50 @@ extern SHORT		iDMapBx;
 
 /* ======================================================================== */
 
+/* ========================================================================
+   Function    - RulerCanCastRlmSpell
+   Description - Whether the realm's ruler is a class and level that can
+                 cast this realm spell, items included, as for the player.
+   Returns     - TRUE if the ruler can cast it.
+   ======================================================================== */
+static BOOL RulerCanCastRlmSpell(REALM::REALM_TYPE rlm, ITEMTYPE iSpell)
+{
+	REGENT_ENUM const iRegent = (REGENT_ENUM) realm[rlm].mfGetRegent();
+
+	if (iRegent == NO_REGENT)
+		return FALSE;
+
+	SHORT const hPlayerStats = LoadStats(regents[iRegent].mfGetid(), fERROR);
+
+	if (hPlayerStats == fERROR)
+		return FALSE;
+
+	DumbAutoLockPtr <PLAYER_STATS const> const pPS(hPlayerStats);
+
+	// A ruler whose character file sets no class (The Spider) uses the
+	// class and level from the regent table instead.
+	if (pPS->mfGetClassType(0) == PLAYER_CLASS_INFO::NOT_SET)
+	{
+		BOOL const fPriestSpell = (ItemTypeToRlmSpellType(iSpell) >= REALM_SPELL_INFO::BLESS_LAND);
+		LONG const lSpellLevel = RlmSpellLevel(iSpell);
+		LONG const aClass[2] = { regents[iRegent].mfGetClass1(), regents[iRegent].mfGetClass2() };
+		LONG const aLevel[2] = { regents[iRegent].mfGetLevel1(), regents[iRegent].mfGetLevel2() };
+
+		for (LONG i = 0; i < 2; ++i)
+		{
+			BOOL const fCanCast = fPriestSpell
+				? (aClass[i] == PRIEST)
+				: (aClass[i] == WIZARD || aClass[i] == BARD);
+
+			if (fCanCast && aLevel[i] >= lSpellLevel)
+				return TRUE;
+		}
+		return FALSE;
+	}
+
+	return RlmSpellLevelMet(pPS, iSpell);
+}
+
 void logreroll( SHORT LineNum )
 {
 	#ifdef _WINDOWS
@@ -6086,6 +6130,7 @@ actmovelbl:
 		case ACTION_RSPELL_BLESSLAND:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_BLESS_LAND);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_BLESS_LAND)) {logreroll(__LINE__); goto ReRoll_;}
 			if (!FindProv(action)) {logreroll(__LINE__); goto ReRoll_;}
 			if(!CanAfford (1, 1, 0, rlm)) {logreroll(__LINE__); goto ReRoll_;}
 			npc_ai[rlm].CurrentAction = action;
@@ -6113,6 +6158,7 @@ actmovelbl:
 		case ACTION_RSPELL_BLIGHT:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_BLIGHT);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_BLIGHT)) {logreroll(__LINE__); goto ReRoll_;}
 			if (TriggeredTargetRealm && TriggeredTargetRealm!=rlm
 					&& TriggeredTargetRealm < LAND_REALM_COUNT)
 				TargetRealm = TriggeredTargetRealm;
@@ -6148,6 +6194,7 @@ actmovelbl:
 		case ACTION_RSPELL_WARDING:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_WARDING);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_WARDING)) {logreroll(__LINE__); goto ReRoll_;}
 			if (TriggeredTargetRealm && TriggeredTargetRealm!=rlm
 					&& TriggeredTargetRealm < LAND_REALM_COUNT)
 				TargetRealm = TriggeredTargetRealm;
@@ -6182,6 +6229,7 @@ actmovelbl:
 		case ACTION_RSPELL_DEMAGOGUE:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_DEMAGOGUE);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_DEMAGOGUE)) {logreroll(__LINE__); goto ReRoll_;}
 			// decrease the loyalty
 			if (TriggeredTargetRealm && TriggeredTargetRealm!=rlm
 					&& TriggeredTargetRealm < LAND_REALM_COUNT)
@@ -6217,6 +6265,7 @@ actmovelbl:
 		case ACTION_RSPELL_RAZE:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_RAZE);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_RAZE)) {logreroll(__LINE__); goto ReRoll_;}
 			if (TriggeredTargetRealm && TriggeredTargetRealm!=rlm
 					&& TriggeredTargetRealm < LAND_REALM_COUNT)
 				TargetRealm = TriggeredTargetRealm;
@@ -6253,6 +6302,7 @@ actmovelbl:
 		case ACTION_RSPELL_STRONGHOLD:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_STRONGHOLD);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_STRONGHOLD)) {logreroll(__LINE__); goto ReRoll_;}
 			if (!FindProv(action)) {logreroll(__LINE__); goto ReRoll_;}
 			if(!CanAfford (10, 8, 0, rlm)) {logreroll(__LINE__); goto ReRoll_;}
 			npc_ai[rlm].CurrentAction = action;
@@ -6297,6 +6347,7 @@ actmovelbl:
 		{
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_SUMMONING);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_SUMMONING)) {logreroll(__LINE__); goto ReRoll_;}
 			if (!FindProv(action)) {logreroll(__LINE__); goto ReRoll_;}
 			MAP_ICON const MonsterIcon = MonsterUnits[random(4)];
 			if(!CanAfford (2, 5, UnitMaintCost[MonsterIcon], rlm)) {logreroll(__LINE__); goto ReRoll_;}
@@ -6336,6 +6387,7 @@ actmovelbl:
 		case ACTION_RSPELL_BLESSARMY:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_BLESS_ARMY);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_BLESS_ARMY)) {logreroll(__LINE__); goto ReRoll_;}
 			if (!FindProv(action)) {logreroll(__LINE__); goto ReRoll_;}
 			if (!FindUnit(CurrentRealm, action)) {logreroll(__LINE__); goto ReRoll_;}
 			if(!CanAfford (1, 1, 0, rlm)) {logreroll(__LINE__); goto ReRoll_;}
@@ -6362,6 +6414,7 @@ actmovelbl:
 		case ACTION_RSPELL_DEATHPLAGUE:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_DEATH_PLAGUE);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_DEATH_PLAGUE)) {logreroll(__LINE__); goto ReRoll_;}
 			if (TriggeredTargetRealm != REALM::NO_COUNTRY && TriggeredTargetRealm!=rlm
 					&& TriggeredTargetRealm < LAND_REALM_COUNT)
 				TargetRealm = TriggeredTargetRealm;
@@ -6395,6 +6448,7 @@ actmovelbl:
 		{
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_LEGION_OF_DEAD);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_LEGION_OF_DEAD)) {logreroll(__LINE__); goto ReRoll_;}
 			if(!CanAfford (1, 4, UnitMaintCost[C_SKL_UNIT_ICON], rlm)) {logreroll(__LINE__); goto ReRoll_;}
 			if (!FindProv(action)) {logreroll(__LINE__); goto ReRoll_;}
 			npc_ai[rlm].CurrentAction = action;
@@ -6441,6 +6495,7 @@ actmovelbl:
 		case ACTION_RSPELL_MASSDESTRUCTION:
 			ActionExpType = RLM_EXP_REALM_SPELL;
 			ActionExpModifier = RlmSpellLevel(ITEM_SPELL_MASS_DESTRUCTION);
+			if (!RulerCanCastRlmSpell(rlm, ITEM_SPELL_MASS_DESTRUCTION)) {logreroll(__LINE__); goto ReRoll_;}
 			if (TriggeredTargetRealm != REALM::NO_COUNTRY && TriggeredTargetRealm!=rlm
 					&& TriggeredTargetRealm < LAND_REALM_COUNT)
 				TargetRealm = TriggeredTargetRealm;

@@ -3960,4 +3960,7 @@ STR_OPT_PAUSE_INACTIVE		Pause lorsque inactif
 STR_OPT_PAUSE_INACTIVE_OFF	Éteint
 STR_OPT_PAUSE_INACTIVE_ON	Allumé
 
+// added for the realm spell caster level
+STR_ACTN_CASTER_LEVEL_FMT	^F00NIVEAU %d DU LANCEUR REQUIS
+
 END

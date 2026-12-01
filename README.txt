@@ -55,6 +55,12 @@ Steps to install:
 [2] WHAT THE PATCH FIXES / CHANGES
 ==================================
 
+Unreleased
+
+Fixed
+
+- Realm spells now need the caster level the manual lists, and computer rulers follow the same rule. A spell your ruler isn't high enough level for is greyed out with the level it needs. Items that raise your level count. (#91)
+
 1.4.2 - 2026-09-06
 
 Added

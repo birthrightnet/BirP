@@ -6557,7 +6557,13 @@ void PaintRealmSpell(LONG x, LONG y, LONG h)
 
 			REALM_SPELL_INFO::REALM_SPELL_ITEM	const &realmspell =REALM_SPELL_INFO::mfGetRealmSpell((REALM_SPELL_INFO::TYPE) spellindex);
 
-			if (realmspell.mfGetSource() <= slevel ||
+			// A caster below the spell's level can't cast it anywhere.
+			if (!RlmSpellLevelMet(pStat, (ITEMTYPE)item))
+			{
+				color_rect(x, y-1, 145, 12, LTTAN-4);
+				print_textf(x+160, y+2, DKRED, STRMGR_GetStr(STR_ACTN_CASTER_LEVEL_FMT), realmspell.mfGetLevel());
+			}
+			else if (realmspell.mfGetSource() <= slevel ||
 				((REALM_SPELL_INFO::TYPE) spellindex == REALM_SPELL_INFO::TRANSPORT &&
 				pStat->StatsMod.mfGetMod(STATSMOD::TRANSPORT_MOD) > 0))
 			{
@@ -8441,16 +8447,12 @@ CantHire:
 			case ITEM_SPELL_LEGION_OF_DEAD:
 				{
 				//GEH added setup and loop on 8/18/97 as part of patch 1
-				PLAYER_CLASS_INFO::TYPE MagicType;
-				LONG MagicLevel;
 				SHORT const hPlayerStats = LoadStats(regents[ActiveRegent].mfGetid(), fERROR);
 				DumbHandlePtr<PLAYER_STATS> const dhPlayerStats(hPlayerStats);
 
-				// get the casters wizard level and for each level above 7,
-				// generate one more skeleton.  Other code allows only WIZARDS
-				// to cast this, so we assume that we only have to check
-				// magiclevel
-				if ( dhPlayerStats->mfIsMagicUser(&MagicType, &MagicLevel))
+				// get the casters wizard level, items included, and for
+				// each level above 7, generate one more skeleton.
+				LONG const MagicLevel = RlmSpellCasterLevel(dhPlayerStats, ITEM_SPELL_LEGION_OF_DEAD);
 				{
 					// if less then seven, shouldn't be here!
 					if ( MagicLevel >= 7)
