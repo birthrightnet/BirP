@@ -16,6 +16,7 @@
    Includes
    ------------------------------------------------------------------------ */
 #include "itemutil.hxx"
+#include "playstat.hxx"
 
 /* ------------------------------------------------------------------------
    Notes
@@ -113,4 +114,56 @@ LONG RlmSpellLevel(ITEMTYPE iType)
 		return (LONG) REALM_SPELL_INFO::mfGetRealmSpell(spType).mfGetLevel();
 		
 	return 0;
+}
+
+/* ========================================================================
+   Function    - RlmSpellCasterLevel
+   Description - The caster's level for a realm spell, items included.
+                 Wizard spells use a wizard, magician or bard class,
+                 priest spells a priest class.
+   Returns     - The highest such level, or 0 if no class can cast it.
+   ======================================================================== */
+
+LONG RlmSpellCasterLevel(PLAYER_STATS const *pPS, ITEMTYPE iType)
+{
+	REALM_SPELL_INFO::TYPE const spType = ItemTypeToRlmSpellType(iType);
+	LONG best = 0;
+
+	if (pPS == 0 || spType == REALM_SPELL_INFO::NO_SPELL)
+		return 0;
+
+	BOOL const fPriestSpell = (spType >= REALM_SPELL_INFO::BLESS_LAND);
+
+	for (SHORT i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+	{
+		PLAYER_CLASS_INFO::TYPE const ClassType = pPS->mfGetClassType(i);
+		BOOL fCanCast;
+
+		if (fPriestSpell)
+			fCanCast = (ClassType == PLAYER_CLASS_INFO::PRIEST);
+		else
+			fCanCast = (ClassType == PLAYER_CLASS_INFO::WIZARD ||
+			            ClassType == PLAYER_CLASS_INFO::MAGICIAN ||
+			            ClassType == PLAYER_CLASS_INFO::BARD);
+
+		if (fCanCast && pPS->mfGetLevel(i) > best)
+			best = pPS->mfGetLevel(i);
+	}
+
+	return best;
+}
+
+/* ========================================================================
+   Function    - RlmSpellLevelMet
+   Description - Whether the caster's level meets the realm spell's level.
+                 Investiture has no caster level.
+   Returns     - TRUE if the caster may cast the spell.
+   ======================================================================== */
+
+BOOL RlmSpellLevelMet(PLAYER_STATS const *pPS, ITEMTYPE iType)
+{
+	if (ItemTypeToRlmSpellType(iType) == REALM_SPELL_INFO::INVESTITURE)
+		return TRUE;
+
+	return RlmSpellCasterLevel(pPS, iType) >= RlmSpellLevel(iType);
 }

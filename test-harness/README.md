@@ -79,6 +79,13 @@ things again. The second load is the point: a screen region left unbalanced by
 the first load shows up on the second pass, not the first. It needs at least one
 file in `<install>\SaveGame` and says so plainly if there is none.
 
+`realm-spell-caster-level` covers realm spells above the ruler's caster level
+([issue #91](https://github.com/birthrightnet/BirP/issues/91)). It starts an
+Expert game as Ilien with Rogr Aglondier, a level 3 wizard, and opens Realm
+Spell on Ilien's own province. Clicking Legion of the Dead or Death Plague must
+change nothing. Clicking Alchemy must open its options, which proves the clicks
+land on the list.
+
 All of the new-game scenarios are written to fail loudly at the step that breaks: they check the
 process is alive and no fresh `Fatal.err` exists after every risky click, and stop
 rather than clicking on blindly into a dead game.

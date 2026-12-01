@@ -35,6 +35,7 @@
 /* ------------------------------------------------------------------------
    Class Definition
    ------------------------------------------------------------------------ */
+class PLAYER_STATS;
 
 /* ------------------------------------------------------------------------
    Global Variables
@@ -48,6 +49,8 @@ SPELL_INFO::TYPE ItemTypeToSpellType(ITEMTYPE);
 SPELL_INFO::LEVEL SpellLevel(ITEMTYPE);
 REALM_SPELL_INFO::TYPE ItemTypeToRlmSpellType(ITEMTYPE);
 LONG RlmSpellLevel(ITEMTYPE);
+LONG RlmSpellCasterLevel(PLAYER_STATS const *, ITEMTYPE);
+BOOL RlmSpellLevelMet(PLAYER_STATS const *, ITEMTYPE);
 
 /* ------------------------------------------------------------------------
    Inline functions   

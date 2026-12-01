@@ -3817,6 +3817,9 @@ STR_OPT_PAUSE_INACTIVE		Bei Inaktivität pausieren
 STR_OPT_PAUSE_INACTIVE_OFF	Aus
 STR_OPT_PAUSE_INACTIVE_ON	Ein
 
+// added for the realm spell caster level
+STR_ACTN_CASTER_LEVEL_FMT	^F00LEVEL %d BENÖTIGT
+
 END
 
 
