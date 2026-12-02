@@ -167,3 +167,43 @@ BOOL RlmSpellLevelMet(PLAYER_STATS const *pPS, ITEMTYPE iType)
 
 	return RlmSpellCasterLevel(pPS, iType) >= RlmSpellLevel(iType);
 }
+
+/* ========================================================================
+   Function    - RlmSpellReachLevel
+   Description - The level that sets how many provinces or units a realm
+                 spell can reach, items that raise level included (#67).
+                 A ruler whose character file sets no class (The Spider)
+                 keeps the level from the regent table, as does a caster
+                 with no class able to cast it.
+   Parameters  - pPS        : the caster's character, or 0.
+                 iType      : the realm spell.
+                 tableLevel : the caster's level in the regent table.
+   Returns     - The level to scale the spell by.
+   ======================================================================== */
+
+LONG RlmSpellReachLevel(PLAYER_STATS const *pPS, ITEMTYPE iType, LONG tableLevel)
+{
+	if (pPS == 0 || pPS->mfGetClassType(0) == PLAYER_CLASS_INFO::NOT_SET)
+		return tableLevel;
+
+	LONG const level = RlmSpellCasterLevel(pPS, iType);
+	return (level > 0) ? level : tableLevel;
+}
+
+/* ========================================================================
+   Function    - AssassinTargetLevel
+   Description - The target's level for the odds of assassinating them,
+                 items that raise level included (#67). A character file
+                 with no class set keeps the level from the regent table.
+   Parameters  - pPS        : the target's character, or 0.
+                 tableLevel : the target's best level in the regent table.
+   Returns     - The level the odds are worked out from.
+   ======================================================================== */
+
+LONG AssassinTargetLevel(PLAYER_STATS const *pPS, LONG tableLevel)
+{
+	if (pPS == 0 || pPS->mfGetClassType(0) == PLAYER_CLASS_INFO::NOT_SET)
+		return tableLevel;
+
+	return pPS->mfGetBestLevel();
+}

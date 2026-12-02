@@ -4420,6 +4420,15 @@ assexit:   ;
 					if (regents[i].mfGetunit() == iSelectedUnit)
 					{
 						t_level = MAX(regents[i].mfGetLevel1(), regents[i].mfGetLevel2());
+						{
+							// Items that raise the target's level count (#67).
+							SHORT const hTarget = LoadStats(regents[i].mfGetid(), fERROR);
+							if (hTarget != fERROR)
+							{
+								DumbAutoLockPtr< PLAYER_STATS const > const pTarget(hTarget);
+								t_level = AssassinTargetLevel(pTarget, t_level);
+							}
+						}
 						break;
 					}
 				}
@@ -6620,6 +6629,9 @@ void PaintRealmSpell(LONG x, LONG y, LONG h)
 		item = iSelectedOneHolding;
 		spellindex=ItemTypes[item].mfGetExtendedData();
 	 	REALM_SPELL_INFO::REALM_SPELL_ITEM	const &realmspell=REALM_SPELL_INFO::mfGetRealmSpell((REALM_SPELL_INFO::TYPE) spellindex);
+
+		// How far the spell reaches counts items that raise level (#67).
+		level = RlmSpellReachLevel(pStat, (ITEMTYPE)item, level);
 
 		init_gfont(FONT_SANS_8PT);
 		DrawLittleButton(x, y-1, 145, 12, TRUE);

@@ -20,12 +20,17 @@
 
 #include "adventur.hxx"
 #include "avatar.hxx"
+#include "battleui.hxx"
 #include "combatui.hxx"
 #include "dbgwind.hxx"
 #include "game.h"
 #include "gamemap.hxx"
+#include "explevel.hxx"
+#include "experien.hxx"
 #include "gametype.hxx"
 #include "invntory.hxx"
+#include "light.h"
+#include "itemutil.hxx"
 #include "logger.h"
 #include "memmanag.h"
 #include "playstat.hxx"
@@ -120,7 +125,16 @@ enum DEBUG_TEST_ACTION
 	/* Hand the pick-up adventurer one of every ordinary item kind until the
 	   game refuses the next one, reporting the carry limit in force
 	   (issue 60). */
-	DEBUG_TEST_ACTION_FILL_CARRY_LIMIT
+	DEBUG_TEST_ACTION_FILL_CARRY_LIMIT,
+
+	/* Put a level item on each adventurer and take it off again, checking
+	   THAC0, hit points and spells (issue 67). */
+	DEBUG_TEST_ACTION_CHECK_LEVEL_ITEMS,
+
+	/* Give the first priest an Ioun Fist so a test can drop it by hand, then
+	   check what dropping it did (issue 67). */
+	DEBUG_TEST_ACTION_SETUP_LEVEL_DROP,
+	DEBUG_TEST_ACTION_CHECK_LEVEL_DROP
 };
 
 /* ========================================================================
@@ -849,6 +863,693 @@ static void DebugFillCarryLimit(char *cpMessage, LONG maxLen)
 }
 
 /* ========================================================================
+	Function	- DebugLevelSum
+	Description - The character's class levels added up, items included.
+	Parameters	- pPS : the character.
+	Returns		- The sum.
+	======================================================================== */
+static LONG DebugLevelSum(PLAYER_STATS *pPS)
+{
+	LONG sum = 0;
+
+	for (SHORT i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+		sum += pPS->mfGetLevel(i);
+	return sum;
+}
+
+/* ========================================================================
+	Function	- DebugDropItem
+	Description - Drops one of the item, running its drop effect.
+	Parameters	- Inv  : the inventory.
+				  item : the item type.
+	Returns		- (void)
+	======================================================================== */
+static void DebugDropItem(ObjectList &Inv, ITEMTYPE const item)
+{
+	InventoryItor itor(Inv);
+
+	if (itor.mfFind(item))
+		itor.mfDropItem(FALSE);
+}
+
+/* How often a level item raised each other use of level: the strength a
+   magic user adds when the game settles armies' battles off-screen, the reach
+   of a realm spell, and a target's level for assassination odds (issue 67). */
+static LONG gRaisedMagic = 0;
+static LONG gRaisedReach = 0;
+static LONG gRaisedTarget = 0;
+
+/* ========================================================================
+	Function	- DebugLevelUses
+	Description - Reads every other use of a character's level, and works out
+				  from the per-class levels what each should be (issue 67).
+	Parameters	- pPS    : the character.
+				  pGot   : the four values the game uses: battle magic power,
+				           wizard and priest realm spell reach, assassination level.
+				  pWant  : the same four, worked out from the class levels.
+	Returns		- Nothing.
+	======================================================================== */
+static void DebugLevelUses(PLAYER_STATS *pPS, LONG *pGot, LONG *pWant)
+{
+	PLAYER_CLASS_INFO::TYPE type;
+	LONG magic = 0;
+	LONG wantMagic = 0, wantWiz = 0, wantPriest = 0, wantBest = 0;
+	BOOL fMagicFound = FALSE;
+
+	pPS->mfIsMagicUser(&type, &magic);
+	for (SHORT i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+	{
+		PLAYER_CLASS_INFO::TYPE const t = pPS->mfGetClassType(i);
+		LONG const lvl = pPS->mfGetLevel(i);
+
+		if (t == PLAYER_CLASS_INFO::NOT_SET)
+			continue;
+		if (lvl > wantBest)
+			wantBest = lvl;
+		if ((t == PLAYER_CLASS_INFO::WIZARD || t == PLAYER_CLASS_INFO::MAGICIAN || t == PLAYER_CLASS_INFO::BARD) && lvl > wantWiz)
+			wantWiz = lvl;
+		if (t == PLAYER_CLASS_INFO::PRIEST && lvl > wantPriest)
+			wantPriest = lvl;
+		if (!fMagicFound && (t == PLAYER_CLASS_INFO::PRIEST || t == PLAYER_CLASS_INFO::WIZARD ||
+		                     (t == PLAYER_CLASS_INFO::BARD && pPS->mfGetLevel(i) > 1)))
+		{
+			wantMagic = lvl;
+			fMagicFound = TRUE;
+		}
+	}
+
+	pGot[0] = magic;
+	pGot[1] = RlmSpellReachLevel(pPS, ITEM_SPELL_MASS_DESTRUCTION, 0);
+	pGot[2] = RlmSpellReachLevel(pPS, ITEM_SPELL_BLESS_LAND, 0);
+	pGot[3] = AssassinTargetLevel(pPS, 0);
+	pWant[0] = wantMagic;
+	pWant[1] = wantWiz;
+	pWant[2] = wantPriest;
+	pWant[3] = wantBest;
+}
+
+/* ========================================================================
+	Function	- DebugCheckOneLevelItem
+	Description - Puts one level item on a character and takes it off,
+				  checking THAC0, hit points and spells (issue 67).
+	Parameters	- pPS      : the character.
+				  hPS      : its stats handle.
+				  item     : the level item.
+				  what     : its name, for the log.
+				  fRebuild : also check a load-style rebuild (Ioun stones only).
+				  pFails   : incremented once per failed check.
+				  pPriest  : set TRUE when the item unlocked priest spells.
+	Returns		- TRUE when the item raised a level for this character.
+	======================================================================== */
+static BOOL DebugCheckOneLevelItem(PLAYER_STATS *pPS, SHORT const hPS, ITEMTYPE const item,
+	char const *what, BOOL const fRebuild, LONG *pFails, BOOL *pPriest)
+{
+	ObjectList &Inv = pPS->mfGetInventory();
+	char const * const name = pPS->mfGetName();
+	LONG fails = 0;
+
+	#define CHECK67(cond, text) \
+		if (!(cond)) { ++fails; logInfo("[TEST] issue-67 %s, %s: FAIL %s", name, what, text); }
+
+	if (Inv.mfDoesContain(item))
+	{
+		logInfo("[TEST] issue-67 %s, %s: skipped, already carried", name, what);
+		return FALSE;
+	}
+
+	LONG const sum0 = DebugLevelSum(pPS);
+	SHORT const thac0 = pPS->mfGetTHAC0();
+	SHORT const max0 = pPS->mfGetMaxHitPoints();
+	SHORT const cur0 = pPS->mfGetCurHitPoints();
+	SHORT const reach0 = pPS->mfPriestSpellReach();
+	LONG uses0[4], want0[4];
+	DebugLevelUses(pPS, uses0, want0);
+
+	/* 1. Pick it up. */
+	CHECK67(Inv.mfAddItem(item, 1, 0, FALSE) & ADD_OK, "the item was not added");
+	pPS->mfRefreshPriestSpells();
+
+	LONG const sum1 = DebugLevelSum(pPS);
+	SHORT const thac1 = pPS->mfGetTHAC0();
+	SHORT const max1 = pPS->mfGetMaxHitPoints();
+	SHORT const reach1 = pPS->mfPriestSpellReach();
+	BOOL const fRaised = (sum1 > sum0);
+
+	CHECK67(sum1 >= sum0, "the level fell");
+	CHECK67(thac1 <= thac0, "THAC0 got worse");
+	CHECK67(fRaised || (thac1 == thac0 && max1 == max0), "THAC0 or hit points moved with no level gained");
+	CHECK67(!fRaised || max1 > max0, "maximum hit points did not rise");
+	CHECK67(pPS->mfGetCurHitPoints() == cur0, "current hit points changed on pick-up");
+	CHECK67(reach1 >= reach0, "priest spell reach fell");
+	for (LONG s = SPELL_INFO::FIRST_PRIEST_SPELL; s <= SPELL_INFO::LAST_PRIEST_SPELL; ++s)
+	{
+		if (SPELL_INFO::mfGetSpell((SPELL_INFO::TYPE) s).Level <= reach1)
+			CHECK67(Inv.mfDoesContain(SpellTypeToItemTypeIdx((SPELL_INFO::TYPE) s)),
+				"a priest spell in reach is missing from the list");
+	}
+	if (reach1 > reach0)
+		*pPriest = TRUE;
+	{
+		/* Battle magic power, realm spell reach and assassination odds count it too. */
+		static char const * const useName[4] = {
+			"battle magic power", "wizard realm spell reach", "priest realm spell reach", "assassination level" };
+		LONG uses1[4], want1[4];
+		DebugLevelUses(pPS, uses1, want1);
+		for (LONG u = 0; u < 4; ++u)
+		{
+			if (uses1[u] != want1[u])
+			{
+				++fails;
+				logInfo("[TEST] issue-67 %s, %s: FAIL %s is %ld, the levels say %ld",
+					name, what, useName[u], uses1[u], want1[u]);
+			}
+		}
+		if (uses1[0] > uses0[0]) ++gRaisedMagic;
+		if (uses1[1] > uses0[1] || uses1[2] > uses0[2]) ++gRaisedReach;
+		if (uses1[3] > uses0[3]) ++gRaisedTarget;
+	}
+
+	/* 2. Memorise everything, then drop it. */
+	pPS->mfMemorizeAllInvSpells();
+	DebugDropItem(Inv, item);
+	pPS->mfRefreshPriestSpells();
+
+	CHECK67(!Inv.mfDoesContain(item), "the item was not dropped");
+	CHECK67(DebugLevelSum(pPS) == sum0, "the level did not come back");
+	CHECK67(pPS->mfGetTHAC0() == thac0, "THAC0 did not come back");
+	CHECK67(pPS->mfGetMaxHitPoints() == max0, "maximum hit points did not come back");
+	{
+		LONG usesD[4], wantD[4];
+		DebugLevelUses(pPS, usesD, wantD);
+		CHECK67(usesD[0] == uses0[0] && usesD[1] == uses0[1] && usesD[2] == uses0[2] && usesD[3] == uses0[3],
+			"battle magic power, realm spell reach or assassination level did not come back");
+	}
+	CHECK67(pPS->mfGetCurHitPoints() > 0, "dropping the item killed the character");
+	CHECK67(pPS->mfGetCurHitPoints() <= pPS->mfGetMaxHitPoints(), "current hit points are over the maximum");
+	for (LONG lvl = 1; lvl <= 9; ++lvl)
+	{
+		if (lvl <= 7)
+			CHECK67(pPS->mfMemorized(SPELL_INFO::PRIEST, (SPELL_INFO::LEVEL) lvl) <=
+			        pPS->mfCanMemorize(SPELL_INFO::PRIEST, (SPELL_INFO::LEVEL) lvl),
+				"priest spells memorised beyond the slots left");
+		CHECK67(pPS->mfMemorized(SPELL_INFO::WIZARD, (SPELL_INFO::LEVEL) lvl) <=
+		        pPS->mfCanMemorize(SPELL_INFO::WIZARD, (SPELL_INFO::LEVEL) lvl),
+			"wizard spells memorised beyond the slots left");
+	}
+	{
+		InventoryItor itor(Inv);
+		for (itor.mfAdvance(IC_SPELL); itor != Inv.end(); itor.mfAdvanceToNext(IC_SPELL))
+		{
+			SPELL_INFO::SPELL_ITEM const & const spell =
+				SPELL_INFO::mfGetSpell((SPELL_INFO::TYPE) ItemTypes[(*itor)->mfType()].mfGetExtendedData());
+			if (spell.Type == SPELL_INFO::PRIEST && (*itor)->mfHowMany() == 0)
+				CHECK67(spell.Level <= reach0, "an out-of-reach priest spell is still listed");
+		}
+	}
+
+	/* 3. Hurt, then put it on and take it off three times: no healing. */
+	if (cur0 > 1)
+	{
+		pPS->mfTakeDamage(cur0 - 1);
+		for (LONG k = 0; k < 3; ++k)
+		{
+			Inv.mfAddItem(item, 1, 0, FALSE);
+			DebugDropItem(Inv, item);
+		}
+		CHECK67(pPS->mfGetCurHitPoints() == 1, "putting the item on and off healed the character");
+		CHECK67(pPS->mfGetMaxHitPoints() == max0, "putting the item on and off moved the maximum");
+		pPS->mfHeal(cur0 - 1);
+	}
+
+	/* 4. Rebuild the item's levels the way loading a save does. The Books and
+	      Librams also start a timer on pick-up, so only Ioun stones are replayed. */
+	if (fRebuild && fRaised)
+	{
+		STATSMOD const before = pPS->StatsMod;
+
+		Inv.mfAddItem(item, 1, 0, FALSE);
+		SHORT const maxWith = pPS->mfGetMaxHitPoints();
+		SHORT const removed = pPS->mfRemoveLevelItemHitPts();
+
+		pPS->StatsMod = before;		// as clearing the mods and rebuilding up to this item does
+		ItemTypes[item].mfEffect(BUILD_LONG(item, hPS), PICKUP);
+		pPS->mfEndLevelItemRebuild(removed);
+		CHECK67(pPS->mfGetMaxHitPoints() == maxWith, "reloading changed the maximum hit points");
+		DebugDropItem(Inv, item);
+		CHECK67(pPS->mfGetMaxHitPoints() == max0, "maximum hit points did not come back after reloading");
+	}
+	pPS->mfRefreshPriestSpells();
+	CHECK67(pPS->mfGetCurHitPoints() == cur0, "current hit points did not come back");
+
+	#undef CHECK67
+
+	logInfo("[TEST] issue-67 %s, %s: %s (with the item: levels %ld->%ld, THAC0 %d->%d, max hp %d->%d, priest spells to level %d->%d)",
+		name, what, fails ? "FAIL" : "PASS", sum0, sum1, thac0, thac1, max0, max1, reach0, reach1);
+	*pFails += fails;
+	return fRaised;
+}
+
+/* ========================================================================
+	Function	- DebugCheckLevelUpWithItem
+	Description - Levels a character up while it carries an Ioun Fist, then
+				  checks hit points with the item on and off (issue 67).
+	Parameters	- pPS    : the character; it keeps the new level.
+				  fist   : the Ioun Fist item type.
+				  pFails : incremented once per failed check.
+	Returns		- TRUE when the level-up happened and was checked.
+	======================================================================== */
+static BOOL DebugCheckLevelUpWithItem(PLAYER_STATS *pPS, ITEMTYPE const fist, LONG *pFails)
+{
+	ObjectList &Inv = pPS->mfGetInventory();
+	char const * const name = pPS->mfGetName();
+	LONG fails = 0;
+	LONG classes = 0;
+
+	#define CHECK67(cond, text) \
+		if (!(cond)) { ++fails; logInfo("[TEST] issue-67 %s, level-up: FAIL %s", name, text); }
+
+	for (SHORT i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+	{
+		if (pPS->mfGetClassType(i) == PLAYER_CLASS_INFO::NOT_SET)
+			break;
+		if (pPS->mfGetLevel(i) >= 18)
+			return FALSE;		// too close to the level cap to level up with the item on
+		++classes;
+	}
+	if (classes == 0 || Inv.mfDoesContain(fist) || pPS->mfGetCurHitPoints() <= 0)
+		return FALSE;
+
+	PLAYER_CLASS_INFO::TYPE const type = pPS->mfGetClassType(0);
+	LONG const need = ALL_CLASS_EXPERIENCE_TABLE::mfGetMinimumExperience(type,
+		(SBYTE) (pPS->mfGetLevel(0) - pPS->mfGetLevelMod(0) + 1)) - pPS->mfGetExp(0);
+	SHORT const max0 = pPS->mfGetMaxHitPoints();
+
+	Inv.mfAddItem(fist, 1, 0, FALSE);
+	LONG const sumA = DebugLevelSum(pPS);
+	SHORT const maxA = pPS->mfGetMaxHitPoints();
+	SHORT const curA = pPS->mfGetCurHitPoints();
+	SHORT const bonusA = pPS->mfLevelItemHitPts();
+
+	GainExp(pPS, (need + 1) * classes, TRUE);
+
+	SHORT const gained = pPS->mfGetCurHitPoints() - curA;	// a level-up adds its roll to both
+	SHORT const maxB = pPS->mfGetMaxHitPoints();
+	SHORT const bonusB = pPS->mfLevelItemHitPts();
+	LONG const sumB = DebugLevelSum(pPS);
+
+	CHECK67(sumB > sumA, "the character did not level up");
+	CHECK67(gained >= 1, "the level-up added no hit points");
+	CHECK67(maxB == maxA + gained + (bonusB - bonusA), "the maximum is off after the level-up");
+
+	DebugDropItem(Inv, fist);
+	CHECK67(pPS->mfGetMaxHitPoints() == max0 + gained, "without the item, the maximum is not the old one plus the level-up");
+	CHECK67(pPS->mfGetCurHitPoints() <= pPS->mfGetMaxHitPoints(), "current hit points are over the maximum");
+
+	Inv.mfAddItem(fist, 1, 0, FALSE);
+	CHECK67(pPS->mfGetMaxHitPoints() == maxB, "picking the item up again gave a different maximum");
+	DebugDropItem(Inv, fist);
+
+	#undef CHECK67
+
+	logInfo("[TEST] issue-67 %s, level-up with the Ioun Fist: %s (levels %ld->%ld, rolled %d, max hp with item %d->%d, item worth %d->%d)",
+		name, fails ? "FAIL" : "PASS", sumA, sumB, gained, maxA, maxB, bonusA, bonusB);
+	*pFails += fails;
+	return TRUE;
+}
+
+/* ========================================================================
+	Function	- DebugCheckCandle
+	Description - Lights and puts out the Candle of Invocation on a priest,
+				  checking levels, hit points and spells (issue 67).  The
+				  candle only works on a battlefield; elsewhere the battle
+				  flag is set for the call and put back after.
+	Parameters	- pPS     : a priest.
+				  hPS     : its stats handle.
+				  pFails  : incremented once per failed check.
+	Returns		- (void)
+	======================================================================== */
+static void DebugCheckCandle(PLAYER_STATS *pPS, SHORT const hPS, LONG *pFails)
+{
+	ITEMTYPE const candle = ObjectList::mfGameTypetoItemType(CANDLE_OF_INVOCATION);
+	LONG const arg = BUILD_LONG(candle, hPS);
+	char const * const name = pPS->mfGetName();
+	BOOL const realBattle = fBattleCombat;
+	BOOL const savedLight = gfTestMagicLightSwitch;
+	LONG fails = 0;
+
+	#define CHECK67(cond, text) \
+		if (!(cond)) { ++fails; logInfo("[TEST] issue-67 %s, Candle of Invocation: FAIL %s", name, text); }
+
+	LONG const sum0 = DebugLevelSum(pPS);
+	SHORT const thac0 = pPS->mfGetTHAC0();
+	SHORT const max0 = pPS->mfGetMaxHitPoints();
+	SHORT const cur0 = pPS->mfGetCurHitPoints();
+
+	fBattleCombat = TRUE;
+	ItemTypes[candle].mfEffect(arg, ACTIVATE);
+	LONG const sum1 = DebugLevelSum(pPS);
+	SHORT const max1 = pPS->mfGetMaxHitPoints();
+	CHECK67(sum1 > sum0, "lighting it did not raise the level");
+	CHECK67(max1 > max0, "lighting it did not raise the maximum hit points");
+	CHECK67(pPS->mfGetTHAC0() <= thac0, "THAC0 got worse");
+	CHECK67(pPS->mfGetCurHitPoints() == cur0, "lighting it healed");
+
+	pPS->mfMemorizeAllInvSpells();
+	ItemTypes[candle].mfEffect(arg, DEACTIVATE);
+	fBattleCombat = realBattle;
+	gfTestMagicLightSwitch = savedLight;
+
+	CHECK67(DebugLevelSum(pPS) == sum0, "the level did not come back");
+	CHECK67(pPS->mfGetTHAC0() == thac0, "THAC0 did not come back");
+	CHECK67(pPS->mfGetMaxHitPoints() == max0, "maximum hit points did not come back");
+	CHECK67(pPS->mfGetCurHitPoints() > 0 && pPS->mfGetCurHitPoints() <= max0, "current hit points out of range");
+	for (LONG lvl = 1; lvl <= 7; ++lvl)
+		CHECK67(pPS->mfMemorized(SPELL_INFO::PRIEST, (SPELL_INFO::LEVEL) lvl) <=
+		        pPS->mfCanMemorize(SPELL_INFO::PRIEST, (SPELL_INFO::LEVEL) lvl),
+			"priest spells memorised beyond the slots left");
+
+	#undef CHECK67
+
+	logInfo("[TEST] issue-67 %s, Candle of Invocation (%s): %s (levels %ld->%ld, max hp %d->%d)",
+		name, realBattle ? "on a battlefield" : "battle flag set for the test",
+		fails ? "FAIL" : "PASS", sum0, sum1, max0, max1);
+	*pFails += fails;
+}
+
+/* ========================================================================
+	Function	- DebugCheckLevelItems
+	Description - Runs every level item on and off each adventurer, and on one
+				  other character it raises when no adventurer gains (issue 67).
+	Parameters	- cpMessage : buffer that receives the result text.
+				  maxLen    : capacity of cpMessage in bytes.
+	Returns		- (void)
+	======================================================================== */
+static void DebugCheckLevelItems(char *cpMessage, LONG maxLen)
+{
+	extern BOOL fQuietItems;
+
+	static THINGTYPE const items[] = {
+		IOUN_FIST, IOUN_HEART, BOOK_OF_EXALTED_DEEDS, BOOK_OF_VILE_DARKNESS,
+		LIBRIUM_OF_GAINFUL_CONJURATION, LIBRIUM_OF_INEFFABLE_DAMNATION, LIBRIUM_OF_SILVER_MAGIC
+	};
+	LONG const	itemCount = sizeof(items) / sizeof(items[0]);
+	BOOL const	savedQuiet = fQuietItems;
+	LONG		checks = 0;
+	LONG		raisedItems = 0;
+	LONG		failed = 0;
+	BOOL		fPriest = FALSE;
+
+	fQuietItems = TRUE;
+	gRaisedMagic = gRaisedReach = gRaisedTarget = 0;
+
+	{
+		logInfo("[TEST] issue-67 state: adventure combat %s, battlefield %s",
+			gfInCombat ? "yes" : "no", fBattleCombat ? "yes" : "no");
+	}
+
+	for (LONG n = 0; n < itemCount; ++n)
+	{
+		ITEMTYPE const item = ObjectList::mfGameTypetoItemType(items[n]);
+		char what[64];
+
+		// Copied: the string manager may move the text on its next call.
+		strncpy(what, STRMGR_GetStr(GAME_TTYPE::mfGetSTRMgrId(items[n])), sizeof(what) - 1);
+		what[sizeof(what) - 1] = '\0';
+		BOOL const fRebuild = (items[n] == IOUN_FIST || items[n] == IOUN_HEART);
+		BOOL fRaised = FALSE;
+
+		for (ADVENTURER_TEAM_ITOR advItor = ADVENTURER::begin(); advItor != ADVENTURER::end(); advItor++)
+		{
+			SHORT const hAvatar = *advItor;
+			CAvatar *pAvatar;
+			PLAYER_STATS *pPS;
+
+			if (hAvatar == fERROR)
+				continue;
+			pAvatar = (CAvatar * const)BLKPTR(hAvatar);
+			if (pAvatar == NULL || pAvatar->hPlayerStats == fERROR)
+				continue;
+			pPS = (PLAYER_STATS * const)BLKPTR(pAvatar->hPlayerStats);
+			if (pPS == NULL || pPS->mfGetCurHitPoints() <= 0)
+				continue;
+
+			if (DebugCheckOneLevelItem(pPS, pAvatar->hPlayerStats, item, what, fRebuild, &failed, &fPriest))
+				fRaised = TRUE;
+			++checks;
+		}
+
+		/* No adventurer qualifies (wrong class or alignment): find a character who does. */
+		for (LONG r = 1; !fRaised && r < CHARACTER_COUNT; ++r)
+		{
+			LONG const id = regents[r].mfGetid();
+			SHORT hPS;
+			PLAYER_STATS *pPS;
+
+			if (id < 1000 || id >= 3000)
+				continue;
+			hPS = LoadStats(id, fERROR);
+			if (hPS == fERROR)
+				continue;
+			pPS = (PLAYER_STATS * const)BLKPTR(hPS);
+			if (pPS == NULL || pPS->mfGetCurHitPoints() <= 0 || pPS->mfGetInventory().mfDoesContain(item))
+				continue;
+
+			/* Probe quietly first, so only a character the item affects is checked. */
+			LONG const sum0 = DebugLevelSum(pPS);
+			pPS->mfGetInventory().mfAddItem(item, 1, 0, FALSE);
+			BOOL const fAffects = (DebugLevelSum(pPS) > sum0);
+			DebugDropItem(pPS->mfGetInventory(), item);
+			if (!fAffects)
+				continue;
+
+			if (DebugCheckOneLevelItem(pPS, hPS, item, what, fRebuild, &failed, &fPriest))
+				fRaised = TRUE;
+			++checks;
+		}
+
+		if (fRaised)
+			++raisedItems;
+		else
+			logInfo("[TEST] issue-67 %s: no character found that it raises", what);
+	}
+
+	/* A level-up while carrying, and the Candle, on the first adventurers they suit. */
+	BOOL fLevelUp = FALSE;
+	BOOL fCandle = FALSE;
+	for (ADVENTURER_TEAM_ITOR advItor = ADVENTURER::begin(); advItor != ADVENTURER::end(); advItor++)
+	{
+		SHORT const hAvatar = *advItor;
+		CAvatar *pAvatar;
+		PLAYER_STATS *pPS;
+
+		if (hAvatar == fERROR)
+			continue;
+		pAvatar = (CAvatar * const)BLKPTR(hAvatar);
+		if (pAvatar == NULL || pAvatar->hPlayerStats == fERROR)
+			continue;
+		pPS = (PLAYER_STATS * const)BLKPTR(pAvatar->hPlayerStats);
+		if (pPS == NULL || pPS->mfGetCurHitPoints() <= 0)
+			continue;
+
+		if (!fCandle && pPS->mfIsType(PLAYER_CLASS_INFO::PRIEST))
+		{
+			DebugCheckCandle(pPS, pAvatar->hPlayerStats, &failed);
+			fCandle = TRUE;
+		}
+		if (!fLevelUp)
+			fLevelUp = DebugCheckLevelUpWithItem(pPS, ObjectList::mfGameTypetoItemType(IOUN_FIST), &failed);
+	}
+
+	/* No priest adventurer (a battle has none): use a priest from the roster. */
+	for (LONG r = 1; !fCandle && r < CHARACTER_COUNT; ++r)
+	{
+		LONG const id = regents[r].mfGetid();
+		SHORT hPS;
+		PLAYER_STATS *pPS;
+
+		if (id < 1000 || id >= 3000)
+			continue;
+		hPS = LoadStats(id, fERROR);
+		if (hPS == fERROR)
+			continue;
+		pPS = (PLAYER_STATS * const)BLKPTR(hPS);
+		if (pPS == NULL || pPS->mfGetCurHitPoints() <= 0 || !pPS->mfIsType(PLAYER_CLASS_INFO::PRIEST))
+			continue;
+
+		DebugCheckCandle(pPS, hPS, &failed);
+		fCandle = TRUE;
+	}
+
+	fQuietItems = savedQuiet;
+
+	/* With no character to read, the regent table level is kept. */
+	if (RlmSpellReachLevel(0, ITEM_SPELL_MASS_DESTRUCTION, 7) != 7 || AssassinTargetLevel(0, 9) != 9)
+	{
+		++failed;
+		logInfo("[TEST] issue-67 FAIL with no character the regent table level is not kept");
+	}
+	logInfo("[TEST] issue-67 other uses: battle magic power raised %ld times, realm spell reach %ld, assassination level %ld",
+		gRaisedMagic, gRaisedReach, gRaisedTarget);
+	logInfo("[TEST] issue-67 summary: %ld checks, %ld of %ld items raised a level, priest spells %s, level-up %s, candle %s, %ld failed checks",
+		checks, raisedItems, itemCount, fPriest ? "unlocked" : "not unlocked",
+		fLevelUp ? "checked" : "not checked", fCandle ? "checked" : "not checked", failed);
+	snprintf(cpMessage, maxLen,
+		"Level items: %ld checks, %ld of %ld items raised a level, %ld failed checks. See winbr.log.",
+		checks, raisedItems, itemCount, failed);
+}
+
+/* The character and starting values "Set up a level item drop" left for
+   "Check the level item drop" (issue 67). */
+static SHORT	gDropStats = fERROR;
+static ITEMTYPE	gDropSpell = ITEM_NO_THING;
+static LONG		gDropSum = 0;
+static SHORT	gDropMax = 0;
+static SHORT	gDropThac0 = 0;
+static SHORT	gDropReach = 0;
+
+/* ========================================================================
+	Function	- DebugSetupLevelItemDrop
+	Description - Gives the first priest adventurer an Ioun Fist, memorises
+				  every spell, and puts a spell only the Fist allows on the
+				  first hot box, so a test can drop the Fist by hand (issue 67).
+	Parameters	- cpMessage : buffer that receives the result text.
+				  maxLen    : capacity of cpMessage in bytes.
+	Returns		- (void)
+	======================================================================== */
+static void DebugSetupLevelItemDrop(char *cpMessage, LONG maxLen)
+{
+	extern BOOL fQuietItems;
+
+	ITEMTYPE const fist = ObjectList::mfGameTypetoItemType(IOUN_FIST);
+	LONG slot = 0;
+
+	gDropStats = fERROR;
+	for (ADVENTURER_TEAM_ITOR advItor = ADVENTURER::begin(); advItor != ADVENTURER::end(); advItor++, ++slot)
+	{
+		SHORT const hAvatar = *advItor;
+		CAvatar *pAvatar;
+		PLAYER_STATS *pPS;
+
+		if (hAvatar == fERROR)
+			continue;
+		pAvatar = (CAvatar * const)BLKPTR(hAvatar);
+		if (pAvatar == NULL || pAvatar->hPlayerStats == fERROR)
+			continue;
+		pPS = (PLAYER_STATS * const)BLKPTR(pAvatar->hPlayerStats);
+		if (pPS == NULL || !pPS->mfIsType(PLAYER_CLASS_INFO::PRIEST) || pPS->mfGetInventory().mfDoesContain(fist))
+			continue;
+
+		ObjectList &Inv = pPS->mfGetInventory();
+		BOOL const savedQuiet = fQuietItems;
+
+		gDropSum = DebugLevelSum(pPS);
+		gDropMax = pPS->mfGetMaxHitPoints();
+		gDropThac0 = pPS->mfGetTHAC0();
+		gDropReach = pPS->mfPriestSpellReach();
+
+		fQuietItems = TRUE;
+		Inv.mfAddItem(fist, 1, 0, FALSE);
+		fQuietItems = savedQuiet;
+		pPS->mfRefreshPriestSpells();
+		pPS->mfMemorizeAllInvSpells();
+
+		/* A memorised spell above the old reach goes on the first hot box. */
+		gDropSpell = ITEM_NO_THING;
+		{
+			InventoryItor itor(Inv);
+			for (itor.mfAdvance(IC_SPELL); itor != Inv.end(); itor.mfAdvanceToNext(IC_SPELL))
+			{
+				SPELL_INFO::SPELL_ITEM const & const spell =
+					SPELL_INFO::mfGetSpell((SPELL_INFO::TYPE) ItemTypes[(*itor)->mfType()].mfGetExtendedData());
+				if (spell.Type == SPELL_INFO::PRIEST && spell.Level > gDropReach && (*itor)->mfHowMany() > 0)
+				{
+					gDropSpell = (*itor)->mfType();
+					Inv.mfChangeSpellBox(0, itor.mfGetCurrentInvIndex());
+					break;
+				}
+			}
+		}
+
+		/* Which row of the Magic list the Fist is on. */
+		LONG row = 0;
+		{
+			InventoryItor itor(Inv);
+			for (itor.mfAdvance(IC_MAGITEM); itor != Inv.end() && (*itor)->mfType() != fist; itor.mfAdvanceToNext(IC_MAGITEM))
+				++row;
+		}
+
+		gDropStats = pAvatar->hPlayerStats;
+		logInfo("[TEST] issue-67 drop-setup: %s, party slot %ld, Ioun Fist row %ld, extra spell %s, max hp %d->%d, THAC0 %d->%d, priest spells to level %d->%d",
+			pPS->mfGetName(), slot, row, gDropSpell != ITEM_NO_THING ? "memorised" : "none",
+			gDropMax, pPS->mfGetMaxHitPoints(), gDropThac0, pPS->mfGetTHAC0(), gDropReach, pPS->mfPriestSpellReach());
+		snprintf(cpMessage, maxLen, "%s now carries an Ioun Fist. Drop it from the Magic list.", pPS->mfGetName());
+		return;
+	}
+
+	logInfo("[TEST] issue-67 drop-setup: no priest adventurer without an Ioun Fist");
+	snprintf(cpMessage, maxLen, "No priest in the party to give an Ioun Fist to.");
+}
+
+/* ========================================================================
+	Function	- DebugCheckLevelItemDrop
+	Description - After the Ioun Fist was dropped by hand: checks the priest is
+				  back to normal and the extra spell forgotten and off the hot bar (issue 67).
+	Parameters	- cpMessage : buffer that receives the result text.
+				  maxLen    : capacity of cpMessage in bytes.
+	Returns		- (void)
+	======================================================================== */
+static void DebugCheckLevelItemDrop(char *cpMessage, LONG maxLen)
+{
+	ITEMTYPE const fist = ObjectList::mfGameTypetoItemType(IOUN_FIST);
+	LONG fails = 0;
+
+	if (gDropStats == fERROR)
+	{
+		snprintf(cpMessage, maxLen, "Run \"Set up a level item drop\" first.");
+		return;
+	}
+
+	PLAYER_STATS * const pPS = (PLAYER_STATS * const)BLKPTR(gDropStats);
+	ObjectList &Inv = pPS->mfGetInventory();
+	char const * const name = pPS->mfGetName();
+
+	#define CHECK67(cond, text) \
+		if (!(cond)) { ++fails; logInfo("[TEST] issue-67 drop-check %s: FAIL %s", name, text); }
+
+	CHECK67(!Inv.mfDoesContain(fist), "the Ioun Fist is still carried");
+	CHECK67(DebugLevelSum(pPS) == gDropSum, "the level did not come back");
+	CHECK67(pPS->mfGetTHAC0() == gDropThac0, "THAC0 did not come back");
+	CHECK67(pPS->mfGetMaxHitPoints() == gDropMax, "maximum hit points did not come back");
+	CHECK67(pPS->mfGetCurHitPoints() > 0 && pPS->mfGetCurHitPoints() <= gDropMax, "current hit points out of range");
+	CHECK67(gDropSpell != ITEM_NO_THING, "the setup found no extra spell to memorise");
+	for (LONG lvl = 1; lvl <= 7; ++lvl)
+		CHECK67(pPS->mfMemorized(SPELL_INFO::PRIEST, (SPELL_INFO::LEVEL) lvl) <=
+		        pPS->mfCanMemorize(SPELL_INFO::PRIEST, (SPELL_INFO::LEVEL) lvl),
+			"priest spells memorised beyond the slots left");
+	if (gDropSpell != ITEM_NO_THING)
+	{
+		CHECK67(!Inv.mfCanICastSpell(gDropSpell), "the extra spell can still be cast");
+
+		CHECK67(Inv.mfGetSpellBox(0) == fERROR, "the forgotten spell is still on the hot bar");
+
+		/* Press its hot box the way the hot bar does: it must cast nothing. */
+		SHORT const before = pPS->mfMemorized(SPELL_INFO::PRIEST,
+			SPELL_INFO::mfGetSpell((SPELL_INFO::TYPE) ItemTypes[gDropSpell].mfGetExtendedData()).Level);
+		Inv.mfActivateSpellBox(0);
+		CHECK67(pPS->mfMemorized(SPELL_INFO::PRIEST,
+			SPELL_INFO::mfGetSpell((SPELL_INFO::TYPE) ItemTypes[gDropSpell].mfGetExtendedData()).Level) == before,
+			"pressing the hot box changed the memorised spells");
+	}
+
+	#undef CHECK67
+
+	logInfo("[TEST] issue-67 drop-check: %s %s (max hp %d, THAC0 %d)", name, fails ? "FAIL" : "PASS",
+		pPS->mfGetMaxHitPoints(), pPS->mfGetTHAC0());
+	snprintf(cpMessage, maxLen, "Level item drop: %s, %ld failed checks. See winbr.log.", fails ? "FAIL" : "PASS", fails);
+	gDropStats = fERROR;
+}
+
+/* ========================================================================
 	Function	- DebugUnitHasRegentIcon
 	Description - Returns TRUE when the unit slot's map icon is in one of the
 				  regent icon ranges (ordinary regents plus the Gorgon,
@@ -1294,7 +1995,14 @@ enum
 	DBGWIND_CTL_DUMP_BTL_REALMS_BTN = 4112,
 
 	/* "Fill the carry limit" push-button. */
-	DBGWIND_CTL_FILL_CARRY_BTN = 4113
+	DBGWIND_CTL_FILL_CARRY_BTN = 4113,
+
+	/* "Check level items" push-button. */
+	DBGWIND_CTL_LEVEL_ITEMS_BTN = 4114,
+
+	/* "Set up a level item drop" and "Check the level item drop" push-buttons. */
+	DBGWIND_CTL_SETUP_DROP_BTN = 4115,
+	DBGWIND_CTL_CHECK_DROP_BTN = 4116
 };
 
 /* TRUE once "BirpDebugTestWindow" has been successfully registered with
@@ -1424,6 +2132,24 @@ static LRESULT CALLBACK DebugWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 				WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
 				12, 464, 418, 24,
 				hwnd, (HMENU)DBGWIND_CTL_FILL_CARRY_BTN, GetModuleHandle(NULL), NULL);
+
+			CreateWindowEx(0, "BUTTON",
+				"Check level items - each level item on and off (adventure)",
+				WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+				12, 494, 418, 24,
+				hwnd, (HMENU)DBGWIND_CTL_LEVEL_ITEMS_BTN, GetModuleHandle(NULL), NULL);
+
+			CreateWindowEx(0, "BUTTON",
+				"Set up a level item drop - Ioun Fist to the priest (adventure)",
+				WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+				12, 524, 418, 24,
+				hwnd, (HMENU)DBGWIND_CTL_SETUP_DROP_BTN, GetModuleHandle(NULL), NULL);
+
+			CreateWindowEx(0, "BUTTON",
+				"Check the level item drop (adventure)",
+				WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+				12, 554, 418, 24,
+				hwnd, (HMENU)DBGWIND_CTL_CHECK_DROP_BTN, GetModuleHandle(NULL), NULL);
 			return 0;
 
 		case WM_COMMAND:
@@ -1501,6 +2227,24 @@ static LRESULT CALLBACK DebugWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 			if (id == DBGWIND_CTL_FILL_CARRY_BTN)
 			{
 				gSelectedAction = DEBUG_TEST_ACTION_FILL_CARRY_LIMIT;
+				DestroyWindow(hwnd);
+				return 0;
+			}
+			if (id == DBGWIND_CTL_LEVEL_ITEMS_BTN)
+			{
+				gSelectedAction = DEBUG_TEST_ACTION_CHECK_LEVEL_ITEMS;
+				DestroyWindow(hwnd);
+				return 0;
+			}
+			if (id == DBGWIND_CTL_SETUP_DROP_BTN)
+			{
+				gSelectedAction = DEBUG_TEST_ACTION_SETUP_LEVEL_DROP;
+				DestroyWindow(hwnd);
+				return 0;
+			}
+			if (id == DBGWIND_CTL_CHECK_DROP_BTN)
+			{
+				gSelectedAction = DEBUG_TEST_ACTION_CHECK_LEVEL_DROP;
 				DestroyWindow(hwnd);
 				return 0;
 			}
@@ -1585,7 +2329,7 @@ static DEBUG_TEST_ACTION DebugShowWindowAndGetSelection(char *cpItemName, LONG m
 	LONG x = CW_USEDEFAULT;
 	LONG y = CW_USEDEFAULT;
 	LONG width = 460;
-	LONG height = 550;
+	LONG height = 640;
 	RECT parentRect;
 
 	if (!DebugEnsureWindowClass())
@@ -1800,6 +2544,27 @@ void DebugShowTestWindow(LONG, LONG)
 		char message[512];
 
 		DebugFillCarryLimit(message, sizeof(message));
+		DebugShowResult("Debug Test", message);
+	}
+	else if (selectedAction == DEBUG_TEST_ACTION_CHECK_LEVEL_ITEMS)
+	{
+		char message[256];
+
+		DebugCheckLevelItems(message, sizeof(message));
+		DebugShowResult("Debug Test", message);
+	}
+	else if (selectedAction == DEBUG_TEST_ACTION_SETUP_LEVEL_DROP)
+	{
+		char message[256];
+
+		DebugSetupLevelItemDrop(message, sizeof(message));
+		DebugShowResult("Debug Test", message);
+	}
+	else if (selectedAction == DEBUG_TEST_ACTION_CHECK_LEVEL_DROP)
+	{
+		char message[256];
+
+		DebugCheckLevelItemDrop(message, sizeof(message));
 		DebugShowResult("Debug Test", message);
 	}
 #else

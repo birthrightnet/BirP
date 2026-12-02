@@ -270,7 +270,7 @@ static LONG ItemEffects::CandleOfInvocation(LONG Combo,LONG Arg,LONG Action)
 				if(pPlayerStats->mfIsType(PLAYER_CLASS_INFO::PRIEST))
 				{
 					Item.mfMessage(STR_INVOKE_CANDLE);
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD, +2);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD, +2);
 				}
 				else
 					Item.mfMessage(STR_ACTIVATE_LIGHT);
@@ -286,7 +286,7 @@ static LONG ItemEffects::CandleOfInvocation(LONG Combo,LONG Arg,LONG Action)
 				if(pPlayerStats->mfIsType(PLAYER_CLASS_INFO::PRIEST))
 				{
 					Item.mfMessage(STR_REVOKE_CANDLE);
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD, -2);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD, -2);
 				}
 				else
 					Item.mfMessage(STR_DEACTIVATE_LIGHT);

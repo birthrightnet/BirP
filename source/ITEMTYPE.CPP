@@ -811,7 +811,7 @@ LONG ItemEffects::AddToAttribute(LONG Combo,LONG Arg,LONG Action)
 			{
 				type = STATSMOD::LEVEL_MOD;
 				mod = (SBYTE)(Arg&0x0000ffff);
-				pPlayerStats->StatsMod.mfModifyStats(type, mod);
+				pPlayerStats->mfModifyLevel(type, mod);
 			}
 			if (Arg&AT_HP)
 			{
@@ -872,7 +872,7 @@ LONG ItemEffects::AddToAttribute(LONG Combo,LONG Arg,LONG Action)
 			{
 				type = STATSMOD::LEVEL_MOD;
 				mod = (SBYTE)(Arg&0x0000ffff);
-				pPlayerStats->StatsMod.mfModifyStats(type, -mod);
+				pPlayerStats->mfModifyLevel(type, -mod);
 			}
 			if(Arg&AT_HP)
 			{
