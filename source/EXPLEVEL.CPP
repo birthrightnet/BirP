@@ -297,7 +297,9 @@ BOOL ExpCheck(PLAYER_STATS * pPS)
 					pPS->HitPts += result;
 
 	/* go up a level */
+					SHORT const LevelItemHitPts = pPS->mfLevelItemHitPts();
 					pCL->Class[index].sbLevel++;
+					pPS->mfLevelItemsChanged(LevelItemHitPts, FALSE);	// items now add from the new level  (issue #67)
 
 					if (pPS->Thac0 > pCL->mfGetBestThac0())  // THAC0 improved
 						pPS->Thac0 = pCL->mfGetBestThac0();

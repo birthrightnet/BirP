@@ -12,10 +12,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ### Added
 
 - Added a game test harness scenario that checks a low-level wizard can't cast the realm spells above his level. [#91](https://github.com/birthrightnet/BirP/issues/91)
+- Added an F11 "Check level items" debug action and game test harness scenarios that put each level increasing item on and off, in and out of combat, on a battlefield and by hand, checking THAC0, hit points and spells. [#67](https://github.com/birthrightnet/BirP/issues/67)
 
 ### Fixed
 
 - Fixed realm spells being castable below the caster level the manual requires, for computer rulers too. [#91](https://github.com/birthrightnet/BirP/issues/91)
+- Fixed items that raise a character's level not improving THAC0, hit points, priest spells, a magic user's strength in army battles, realm spell reach or how hard they are for you to assassinate. [#67](https://github.com/birthrightnet/BirP/issues/67)
 - Fixed a release drafted before its tag was pushed coming out with no release notes. [#134](https://github.com/birthrightnet/BirP/issues/134)
 - Fixed the game test harness adventure scenarios depending on the party an earlier run left behind. [#137](https://github.com/birthrightnet/BirP/issues/137)
 - Fixed the game test harness failing every reference image check at any screen size other than 1600x1200. [#136](https://github.com/birthrightnet/BirP/issues/136)

@@ -51,6 +51,8 @@ REALM_SPELL_INFO::TYPE ItemTypeToRlmSpellType(ITEMTYPE);
 LONG RlmSpellLevel(ITEMTYPE);
 LONG RlmSpellCasterLevel(PLAYER_STATS const *, ITEMTYPE);
 BOOL RlmSpellLevelMet(PLAYER_STATS const *, ITEMTYPE);
+LONG RlmSpellReachLevel(PLAYER_STATS const *, ITEMTYPE, LONG);
+LONG AssassinTargetLevel(PLAYER_STATS const *, LONG);
 
 /* ------------------------------------------------------------------------
    Inline functions   

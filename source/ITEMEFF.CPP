@@ -774,7 +774,7 @@ static LONG ItemEffects::BookOfExaltedDeeds(LONG Combo,LONG Arg,LONG Action)
 						}
 
 						pPlayerStats->StatsMod.mfModifyStats(STATSMOD::WISDOM_MOD, +1);
-						pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_PRIEST, +1);
+						pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_PRIEST, +1);
 					}
 					else
 					{
@@ -793,7 +793,7 @@ static LONG ItemEffects::BookOfExaltedDeeds(LONG Combo,LONG Arg,LONG Action)
 					Item.mfMessage(STR_DEACTIVATE_BOOK_EXHALTED);
 
 					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::WISDOM_MOD, -1);
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_PRIEST, -1);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_PRIEST, -1);
 					mfRemoveActiveItem(ItemEffects::BookOfExaltedDeeds,Combo,Arg);
 				}
 			}
@@ -869,7 +869,7 @@ static LONG ItemEffects::BookOfVileDarkness(LONG Combo,LONG Arg,LONG Action)
 						}
 
 						pPlayerStats->StatsMod.mfModifyStats(STATSMOD::WISDOM_MOD, +1);
-						pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_PRIEST, +1);
+						pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_PRIEST, +1);
 					}
 					else
 					{
@@ -888,7 +888,7 @@ static LONG ItemEffects::BookOfVileDarkness(LONG Combo,LONG Arg,LONG Action)
 					Item.mfMessage(STR_DEACTIVATE_BOOK_VILE);
 
 					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::WISDOM_MOD, -1);
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_PRIEST, -1);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_PRIEST, -1);
 					mfRemoveActiveItem(ItemEffects::BookOfVileDarkness,Combo,Arg);
 				}
 			}
@@ -1289,7 +1289,7 @@ static LONG ItemEffects::LibrOfConjuration(LONG Combo,LONG Arg,LONG Action)
 						DumbAutoLockPtr<CAvatar const > const pAvatar(pPlayerStats->hAvatar);
 						mfSound(SND_HOLY_WORD1,1,pAvatar->ThingIndex);
 					}
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_WIZARD, +1);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_WIZARD, +1);
 				}
 				else
 				{
@@ -1307,7 +1307,7 @@ static LONG ItemEffects::LibrOfConjuration(LONG Combo,LONG Arg,LONG Action)
 						break;
 
 					Item.mfMessage(STR_DEACTIVATE_LIBRAM_GAINFUL);
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_WIZARD, -1);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_WIZARD, -1);
 					mfRemoveActiveItem(ItemEffects::LibrOfConjuration,Combo,Arg);
 				}
 			}
@@ -1374,7 +1374,7 @@ static LONG ItemEffects::LibrOfDamnation(LONG Combo,LONG Arg,LONG Action)
 						DumbAutoLockPtr<CAvatar const> const pAvatar(pPlayerStats->hAvatar);
 						mfSound(SND_REALM_DEATH_PLAGUE1,1,pAvatar->ThingIndex);
 					}
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_WIZARD, +1);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_WIZARD, +1);
 				}
 				else
 				{
@@ -1391,7 +1391,7 @@ static LONG ItemEffects::LibrOfDamnation(LONG Combo,LONG Arg,LONG Action)
 						break;
 
 					Item.mfMessage(STR_ACTIVATE_LIBRAM_INEFFABLE);
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_WIZARD, -1);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_WIZARD, -1);
 					mfRemoveActiveItem(ItemEffects::LibrOfDamnation,Combo,Arg);
 				}
 			}
@@ -1457,7 +1457,7 @@ static LONG ItemEffects::LibrSilver(LONG Combo,LONG Arg,LONG Action)
 						mfSound(SND_GENERAL_MAGIC1,1,pAvatar->ThingIndex);
 					}
 
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_WIZARD, +1);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_WIZARD, +1);
 				}
 				else
 				{
@@ -1475,7 +1475,7 @@ static LONG ItemEffects::LibrSilver(LONG Combo,LONG Arg,LONG Action)
 						break;
 
 					Item.mfMessage(STR_DEACTIVATE_LIBRAM_SILVER);
-					pPlayerStats->StatsMod.mfModifyStats(STATSMOD::LEVEL_MOD_WIZARD, -1);
+					pPlayerStats->mfModifyLevel(STATSMOD::LEVEL_MOD_WIZARD, -1);
 					mfRemoveActiveItem(ItemEffects::LibrSilver,Combo,Arg);
 				}
 			}

@@ -60,6 +60,7 @@ Unreleased
 Fixed
 
 - Realm spells now need the caster level the manual lists, and computer rulers follow the same rule. A spell your ruler isn't high enough level for is greyed out with the level it needs. Items that raise your level count. (#91)
+- Items that raise a character's level now also improve THAC0, raise maximum hit points, and give priests, paladins and rangers the higher spell levels. Taking the item off undoes this, and memorised spells beyond the slots left are forgotten and cleared from the hot bar. (#67)
 
 1.4.2 - 2026-09-06
 
