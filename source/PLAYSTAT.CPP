@@ -720,8 +720,10 @@ void StatReadAllFrom(FILE *fp)
 
 		pPS->hAvatar = fERROR;  // always loaded at map level... no avatar
 		pPS->Inventory.mfInit(playerstats[i],regents[i].mfGetid());
+		SHORT const LevelItemHitPts = pPS->mfRemoveLevelItemHitPts();	// the inventory adds them back  (issue #67)
 		pPS->StatsMod.mfClearStatMods();
         pPS->Inventory.mfLoadFrom(fp);
+		pPS->mfEndLevelItemRebuild(LevelItemHitPts);
 
    		run_timers();
 	}
@@ -930,6 +932,7 @@ SHORT LoadStats(LONG tID,SHORT hAvatar)
 		*pPlayerStats = *pRPlayerStats;
 
 		pPlayerStats->Inventory.mfInit(hPlayerStats,tID);
+		SHORT const LevelItemHitPts = pPlayerStats->mfRemoveLevelItemHitPts();	// the inventory adds them back  (issue #67)
 		pPlayerStats->StatsMod.mfClearStatMods();
 		// hack -- Gorgon needs magic resistance
 		if ((tID == 130 || tID == 143) &&
@@ -939,6 +942,7 @@ SHORT LoadStats(LONG tID,SHORT hAvatar)
 		}
 
 		pPlayerStats->Inventory.ReadINV(hPlayerStats, tID);
+		pPlayerStats->mfEndLevelItemRebuild(LevelItemHitPts);
 
 		pPlayerStats->hAvatar = hAvatar;
 		if(hAvatar != fERROR)
@@ -1187,6 +1191,255 @@ void PLAYER_STATS::mfMemorizeAllInvSpells()
 	}
 }
 
+/* ========================================================================
+   Function    - mfLevelItemHitPts
+   Description - Hit points the level items add: a level-up's average per
+                 extra level, without Constitution.  (issue #67)
+   Returns     - The hit points, 0 when no item raises a level.
+   ======================================================================== */
+
+SHORT const PLAYER_STATS::mfLevelItemHitPts() const
+{
+	LONG i;
+	LONG num_classes = 0;
+	LONG total = 0;
+
+	for (i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+	{
+		if (PlayerClassList.mfGetType(i) != PLAYER_CLASS_INFO::NOT_SET &&
+		    PlayerClassList.mfGetLevel(i) > 0)
+			num_classes++;
+	}
+
+	for (i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+	{
+		PLAYER_CLASS_INFO::TYPE const type = PlayerClassList.mfGetType(i);
+		LONG const base = PlayerClassList.mfGetLevel(i);
+
+		if (type == PLAYER_CLASS_INFO::NOT_SET || base < 1)
+			continue;
+
+		LONG top = base + mfGetLevelMod((SHORT) i);
+		if (top > 20)
+			top = 20;
+
+		for (LONG level = base; level < top; ++level)
+		{
+			DICE const * const d0 = PLAYER_CLASS_INFO::mfGetDice(type, (SBYTE) level);
+			DICE const * const d1 = PLAYER_CLASS_INFO::mfGetDice(type, (SBYTE) (level + 1));
+			LONG step = ((d1->sbNumberOfDice - d0->sbNumberOfDice) * (d1->sbNumberOfSides + 1)) / 2
+			            + (d1->sbModifier - d0->sbModifier);
+
+			step /= num_classes;	// multiclass splits it, as a level-up does
+			if (step < 1)
+				step = 1;
+			total += step;
+		}
+	}
+
+	return (SHORT) total;
+}
+
+/* ========================================================================
+   Function    - mfModifyLevel
+   Description - Add or remove a level item's levels, then update hit points
+                 and, on removal, memorised spells.  (issue #67)
+   Returns     - void
+   ======================================================================== */
+
+void PLAYER_STATS::mfModifyLevel(STATSMOD::MOD_TYPE const type, LONG const mod)
+{
+	SHORT const OldHitPts = mfLevelItemHitPts();
+
+	StatsMod.mfModifyStats(type, (SBYTE) mod);
+	mfLevelItemsChanged(OldHitPts, mod < 0);
+}
+
+/* ========================================================================
+   Function    - mfLevelItemsChanged
+   Description - After a level item comes or goes: move maximum hit points,
+                 and on removal forget spells beyond the slots left.  (issue #67)
+   Returns     - void
+   ======================================================================== */
+
+void PLAYER_STATS::mfLevelItemsChanged(SHORT const OldHitPts, BOOL const fRemoved)
+{
+	// A record from before issue #67 has none of the items' hit points in its maximum yet.
+	SHORT const delta = mfLevelItemHitPts() - ((StructVersion == LEVEL_ITEM_HP) ? OldHitPts : 0);
+
+	StructVersion = LEVEL_ITEM_HP;
+
+	if (delta != 0)
+	{
+		FullHitPts += delta;
+		if (FullHitPts < 1)
+			FullHitPts = 1;
+		if (delta < 0 && HitPts > FullHitPts)
+			HitPts = FullHitPts;
+		logInfo("Level items: maximum hit points %+d, now %d", delta, FullHitPts);
+	}
+
+	if (fRemoved)
+		mfForgetSpellsOverLimit();
+}
+
+/* ========================================================================
+   Function    - mfRemoveLevelItemHitPts
+   Description - Before the stat mods are rebuilt from the inventory, take the
+                 items' hit points off so they are not added twice.  (issue #67)
+   Returns     - The hit points taken off.
+   ======================================================================== */
+
+SHORT const PLAYER_STATS::mfRemoveLevelItemHitPts()
+{
+	// Saves from before issue #67 never added them.
+	SHORT const bonus = (StructVersion == LEVEL_ITEM_HP) ? mfLevelItemHitPts() : 0;
+
+	if (bonus > 0)
+	{
+		FullHitPts -= bonus;
+		if (FullHitPts < 1)
+			FullHitPts = 1;
+	}
+	return bonus;
+}
+
+/* ========================================================================
+   Function    - mfEndLevelItemRebuild
+   Description - After the rebuild: if fewer level items came back, keep
+                 current hit points within the maximum.  (issue #67)
+   Returns     - void
+   ======================================================================== */
+
+void PLAYER_STATS::mfEndLevelItemRebuild(SHORT const OldHitPts)
+{
+	if (mfLevelItemHitPts() < OldHitPts && HitPts > FullHitPts)
+		HitPts = FullHitPts;
+}
+
+/* ========================================================================
+   Function    - mfPriestSpellReach
+   Description - The highest priest spell level any class can use at its
+                 current level, items included.  (issue #67)
+   Returns     - 0 when no class gets priest spells.
+   ======================================================================== */
+
+SHORT const PLAYER_STATS::mfPriestSpellReach() const
+{
+	SHORT reach = 0;
+
+	for (SHORT i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+	{
+		PLAYER_CLASS_INFO::TYPE const type = mfGetClassType(i);
+		SHORT level;
+
+		if (type == PLAYER_CLASS_INFO::NOT_SET)
+			break;
+
+		for (level = 1; level <= 7; ++level)
+		{
+			if (num_spells_of(SPELL_INFO::PRIEST, (SPELL_INFO::LEVEL) level, type, mfGetLevel(i)) == 0)
+				break;
+		}
+		if (level - 1 > reach)
+			reach = level - 1;
+	}
+	return reach;
+}
+
+/* ========================================================================
+   Function    - mfRefreshPriestSpells
+   Description - Add the priest spells now in reach, items included, and drop
+                 the unmemorised ones that are not.  (issue #67)
+   Returns     - void
+   ======================================================================== */
+
+void PLAYER_STATS::mfRefreshPriestSpells()
+{
+	SHORT i;
+	SHORT const reach = mfPriestSpellReach();
+
+	Inventory.AddPriestSpells(hThis);
+
+	LONG const MAX_DROP = 64;
+	ITEMTYPE drop[MAX_DROP];
+	LONG count = 0;
+	InventoryItor itor(Inventory);
+
+	for (itor.mfAdvance(IC_SPELL);
+	     itor != Inventory.end() && count < MAX_DROP;
+	     itor.mfAdvanceToNext(IC_SPELL))
+	{
+		ITEMTYPE const item = (*itor)->mfType();
+		SPELL_INFO::SPELL_ITEM const & const spell =
+			SPELL_INFO::mfGetSpell((SPELL_INFO::TYPE) ItemTypes[item].mfGetExtendedData());
+
+		if (spell.Type == SPELL_INFO::PRIEST && spell.Level > reach && (*itor)->mfHowMany() == 0)
+			drop[count++] = item;
+	}
+
+	for (i = 0; i < count; ++i)
+	{
+		InventoryItor find(Inventory);
+		LONG box;
+
+		if (!find.mfFind(drop[i], IC_SPELL))
+			continue;
+		while (Inventory.mfFindInSpellBoxes(drop[i], &box))
+			Inventory.mfChangeSpellBox(box, fERROR);
+		find.mfDeleteItem();
+		logInfo("Priest spell %d is out of reach without a level item", drop[i]);
+	}
+}
+
+/* ========================================================================
+   Function    - mfForgetSpellsOverLimit
+   Description - Forget memorised spells beyond the slots left after a level
+                 item was removed, and clear them from the hot bar.  (issue #67)
+   Returns     - void
+   ======================================================================== */
+
+void PLAYER_STATS::mfForgetSpellsOverLimit()
+{
+	for (LONG t = 0; t < 2; ++t)
+	{
+		SPELL_INFO::CASTERTYPE const type = (t == 0) ? SPELL_INFO::PRIEST : SPELL_INFO::WIZARD;
+		LONG const top = (t == 0) ? 7 : 9;
+
+		for (LONG lvl = 1; lvl <= top; ++lvl)
+		{
+			SPELL_INFO::LEVEL const level = (SPELL_INFO::LEVEL) lvl;
+			SHORT excess = mfMemorized(type, level) - mfCanMemorize(type, level);
+			InventoryItor itor(Inventory);
+
+			for (itor.mfAdvance(IC_SPELL);
+			     excess > 0 && itor != Inventory.end();
+			     itor.mfAdvanceToNext(IC_SPELL))
+			{
+				SPELL_INFO::SPELL_ITEM const & const spell =
+					SPELL_INFO::mfGetSpell((SPELL_INFO::TYPE) ItemTypes[(*itor)->mfType()].mfGetExtendedData());
+
+				while (spell.Type == type && spell.Level == level &&
+				       (*itor)->mfHowMany() > 0 && excess > 0)
+				{
+					(*itor)->mfLoseOne();
+					--excess;
+					logInfo("Forgot a level %d spell: no slot left without the level item", lvl);
+				}
+
+				// A spell with no uses left comes off the hot bar, as when it is used up.
+				if (spell.Type == type && spell.Level == level && (*itor)->mfHowMany() == 0)
+				{
+					LONG box;
+
+					while (Inventory.mfFindInSpellBoxes((*itor)->mfType(), &box))
+						Inventory.mfChangeSpellBox(box, fERROR);
+				}
+			}
+		}
+	}
+}
+
 
 /* ========================================================================
    Function    - AdvLoadoutClearAll
@@ -1279,6 +1532,8 @@ void AdvLoadoutApply(LONG regentIndex, SHORT hPlayerStats)
 
 	DumbAutoLockPtr<PLAYER_STATS> const pPS(hPlayerStats);
 	ObjectList & const Inv = pPS->mfGetInventory();
+
+	pPS->mfRefreshPriestSpells();	// so spells a level item unlocks can be restored  (issue #67)
 
 	// restore memorized spells, clamped to current capacity
 	for (LONG t = 0; t < SPELL_INFO::MAX_SPELL_INDEX; ++t)

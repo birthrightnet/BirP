@@ -86,6 +86,21 @@ Spell on Ilien's own province. Clicking Legion of the Dead or Death Plague must
 change nothing. Clicking Alchemy must open its options, which proves the clicks
 land on the list.
 
+`level-items` covers items that raise a character's level
+([issue #67](https://github.com/birthrightnet/BirP/issues/67)). It starts an
+adventure and presses the F11 "Check level items" action twice, once exploring
+and once in a fight. The action puts each level increasing item on and off the
+adventurers, and on another character when no adventurer can use it, checking
+THAC0, hit points and spells; it also levels a character up while carrying one,
+and lights and puts out the Candle of Invocation. It reads the result from the
+log. `level-item-drop` drops an Ioun Fist by hand from the priest's inventory
+mid-adventure and checks the spells it allowed are forgotten and cannot be cast
+from the hot bar. `level-items-battle` runs the same check on a Battles Only
+battlefield, where the Candle really works. All three need a DEBUG WIN build.
+
+`Invoke-BirpClick -Right` clicks the right button, which opens a party
+member's inventory from their portrait.
+
 All of the new-game scenarios are written to fail loudly at the step that breaks: they check the
 process is alive and no fresh `Fatal.err` exists after every risky click, and stop
 rather than clicking on blindly into a dead game.

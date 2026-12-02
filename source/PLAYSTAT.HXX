@@ -120,7 +120,8 @@ private:
 	friend void GainExp(PLAYER_STATS * pPS, const LONG ExpAmount,
 	             const BOOL CanGainLevelNow);
 	
-	typedef enum { CURRENT = 0
+	typedef enum { CURRENT = 0,
+		LEVEL_ITEM_HP = 1	// FullHitPts includes the level items' hit points  (issue #67)
 	} VERSION;
 	
 	// VERSION should be the first data member.
@@ -211,6 +212,16 @@ public:
 	inline PLAYER_CLASS_INFO::TYPE const mfGetClassType(SHORT const ) const;
 	inline BOOL const mfIsType(PLAYER_CLASS_INFO::TYPE const /* ClassType */ ) const;
 	inline SBYTE const mfGetLevel(SHORT const ) const;
+	inline SBYTE const mfGetLevelMod(SHORT const ) const;
+	inline SBYTE const mfGetBestLevel() const;
+	SHORT const mfLevelItemHitPts() const;
+	void mfModifyLevel(STATSMOD::MOD_TYPE const, LONG const /* mod */);
+	void mfLevelItemsChanged(SHORT const /* OldHitPts */, BOOL const /* fRemoved */);
+	SHORT const mfRemoveLevelItemHitPts();
+	void mfEndLevelItemRebuild(SHORT const /* OldHitPts */);
+	SHORT const mfPriestSpellReach() const;
+	void mfRefreshPriestSpells();
+	void mfForgetSpellsOverLimit();
 	inline char const * const mfGetName() const;
 	inline void mfSetName(CSTRPTR szName);
 // [d4-23-97 JPC] mfGetNameIndex is no longer meaningful.
@@ -397,7 +408,35 @@ inline void PLAYER_STATS::mfSetType(THINGTYPE const NewType)
 inline SHORT const PLAYER_STATS::mfGetTHAC0() const
 {
 	mfValidateData();
-	return Thac0;
+
+	// Level items move THAC0 as far as the class table does for those levels.
+	// Applied as a difference so a THAC0 set in the character file is kept.  (issue #67)
+	SBYTE BaseBest = 20;
+	SBYTE ItemBest = 20;
+
+	for (SHORT i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+	{
+		PLAYER_CLASS_INFO::TYPE const type = mfGetClassType(i);
+		if (type == PLAYER_CLASS_INFO::NOT_SET)
+			break;
+
+		SBYTE const Base = PLAYER_CLASS_INFO::mfGetThac0(type, PlayerClassList.mfGetLevel(i));
+		SBYTE const Item = PLAYER_CLASS_INFO::mfGetThac0(type, mfGetLevel(i));
+		if (Base < BaseBest)
+			BaseBest = Base;
+		if (Item < ItemBest)
+			ItemBest = Item;
+	}
+
+	if (BaseBest == ItemBest)
+		return Thac0;
+
+	SHORT result = Thac0 - (BaseBest - ItemBest);
+	if (result < 1)
+		result = 1;
+	if (result > 20)
+		result = 20;
+	return result;
 }
 
 // Get the current weapon for this character.
@@ -493,37 +532,8 @@ inline SBYTE const PLAYER_STATS::mfGetLevel(SHORT const sIndex) const
 		
 	if (level != 0)
 	{
-		level += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD);
-		
-		PLAYER_CLASS_INFO::TYPE myclass = mfGetClassType(sIndex);
-		
-		switch(myclass)
-		{
-		case PLAYER_CLASS_INFO::FIGHTER :
-		case PLAYER_CLASS_INFO::PALADIN :
-		case PLAYER_CLASS_INFO::RANGER  :
-		
-			level += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD_WARRIOR);
-			break;
-			
-		case PLAYER_CLASS_INFO::PRIEST  :
-		
-			level += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD_PRIEST);
-			break;
-			
-		case PLAYER_CLASS_INFO::WIZARD  :
-		case PLAYER_CLASS_INFO::MAGICIAN:
-		
-			level += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD_WIZARD);
-			break;
-			
-		case PLAYER_CLASS_INFO::THIEF   :
-		case PLAYER_CLASS_INFO::BARD    :
-		
-			level += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD_ROGUE);
-			break;
-		}
-	
+		level += mfGetLevelMod(sIndex);
+
 	    if (level > 20)
 		    level = 20;
 	    if (level < 1)
@@ -531,6 +541,59 @@ inline SBYTE const PLAYER_STATS::mfGetLevel(SHORT const sIndex) const
 	}	
 	
 	return (level);
+}
+
+/* ========================================================================
+   Function    - mfGetBestLevel
+   Description - The highest level of any of the character's classes,
+                 items that raise level included (issue 67).
+   Returns     - That level, or 0 when no class is set.
+   ======================================================================== */
+inline SBYTE const PLAYER_STATS::mfGetBestLevel() const
+{
+	SBYTE best = 0;
+
+	for (SHORT i = 0; i < MAX_PLAYER_CLASSTYPES; ++i)
+	{
+		if (PlayerClassList.mfGetType(i) != PLAYER_CLASS_INFO::NOT_SET && mfGetLevel(i) > best)
+			best = mfGetLevel(i);
+	}
+	return best;
+}
+
+// The levels this class gains or loses from items and spells.  (issue #67)
+inline SBYTE const PLAYER_STATS::mfGetLevelMod(SHORT const sIndex) const
+{
+	SBYTE mod = StatsMod.mfGetMod(STATSMOD::LEVEL_MOD);
+
+	switch(mfGetClassType(sIndex))
+	{
+	case PLAYER_CLASS_INFO::FIGHTER :
+	case PLAYER_CLASS_INFO::PALADIN :
+	case PLAYER_CLASS_INFO::RANGER  :
+
+		mod += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD_WARRIOR);
+		break;
+
+	case PLAYER_CLASS_INFO::PRIEST  :
+
+		mod += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD_PRIEST);
+		break;
+
+	case PLAYER_CLASS_INFO::WIZARD  :
+	case PLAYER_CLASS_INFO::MAGICIAN:
+
+		mod += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD_WIZARD);
+		break;
+
+	case PLAYER_CLASS_INFO::THIEF   :
+	case PLAYER_CLASS_INFO::BARD    :
+
+		mod += StatsMod.mfGetMod(STATSMOD::LEVEL_MOD_ROGUE);
+		break;
+	}
+
+	return mod;
 }
 
 inline char const * const PLAYER_STATS::mfGetName() const
@@ -892,7 +955,7 @@ inline BOOL const PLAYER_STATS::mfIsMagicUser(PLAYER_CLASS_INFO::TYPE * pType,
 		LONG iLevel;
 
 		iType = PlayerClassList.mfGetType (iClass);
-		iLevel = PlayerClassList.mfGetLevel (iClass);
+		iLevel = mfGetLevel (iClass);		// items that raise level count (#67)
 
 		switch (iType)
 		{

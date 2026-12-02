@@ -1478,6 +1478,13 @@ static void StaticInventoryGUI::mfDisplay(LONG a,LONG Combo)
 
 	if (ShowThisHandle!=fERROR)
   	{
+		if (fPreparingSpells)
+		{
+			// Spells a level item puts in or out of reach.  (issue #67)
+			DumbAutoLockPtr<PLAYER_STATS> const pRefresh(ShowThisHandle);
+			pRefresh->mfRefreshPriestSpells();
+		}
+
 		GUI.mfInit(ShowThisHandle);
 		//printf("displaying Handle %li\n",ShowThisHandle);
 

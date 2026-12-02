@@ -1605,8 +1605,9 @@ void ObjectList::AddPriestSpells(SHORT hPlayerStats)
         pCD = &(pPS->PlayerClassList.Class[index]);
         for (level = 1; level <= 7; ++level)
         {
+            // The level with items, so a level item unlocks spells too.  (issue #67)
             if (num_spells_of(SPELL_INFO::PRIEST, (SPELL_INFO::LEVEL) level,
-                pCD->Type, pCD->sbLevel) == 0)
+                pCD->Type, pPS->mfGetLevel(index)) == 0)
                 break;
         }
         --level;
@@ -1618,7 +1619,8 @@ void ObjectList::AddPriestSpells(SHORT hPlayerStats)
                  spell <=  SPELL_INFO::LAST_PRIEST_SPELL;
                  spell = (SPELL_INFO::TYPE)(spell + 1))
             {
-                if (SPELL_INFO::mfGetSpell(spell).Level <= level)
+                if (SPELL_INFO::mfGetSpell(spell).Level <= level &&
+                    !mfDoesContain(SpellTypeToItemTypeIdx(spell)))
                     mfAddItem(SpellTypeToItemTypeIdx(spell));
             }
         }

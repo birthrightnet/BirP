@@ -182,6 +182,19 @@ public static class BirpHarness {
         mouse_event(LEFTUP, 0, 0, 0, IntPtr.Zero);
     }
 
+    // The same with the right button, which opens a party member's inventory from
+    // their portrait in an adventure.
+    public static void RightClickClient(IntPtr h, int cx, int cy) {
+        POINT p; p.X = cx; p.Y = cy; ClientToScreen(h, ref p);
+        SetForegroundWindow(h);
+        System.Threading.Thread.Sleep(250);
+        SetCursorPos(p.X, p.Y);
+        System.Threading.Thread.Sleep(120);
+        mouse_event(RIGHTDOWN, 0, 0, 0, IntPtr.Zero);
+        System.Threading.Thread.Sleep(80);
+        mouse_event(RIGHTUP, 0, 0, 0, IntPtr.Zero);
+    }
+
     // Press and release a key on the game window. The game keeps its own key table
     // and fills it from WM_KEYDOWN/WM_KEYUP in its own window procedure, so a posted
     // message is read exactly like a typed key. Post rather than synthesize with
@@ -329,19 +342,22 @@ function Wait-BirpStable {
 function Invoke-BirpClick {
     <#
       Click the game window. Specify EITHER client pixels (-X/-Y) OR fractions of the
-      client area (-Fx/-Fy, 0..1). Fractions are resolution-independent.
+      client area (-Fx/-Fy, 0..1). Fractions are resolution-independent. -Right
+      clicks the right button.
     #>
     param(
         [Parameter(Mandatory)][IntPtr]$Hwnd,
         [int]$X = -1, [int]$Y = -1,
-        [double]$Fx = -1, [double]$Fy = -1
+        [double]$Fx = -1, [double]$Fy = -1,
+        [switch]$Right
     )
     if ($Fx -ge 0 -and $Fy -ge 0) {
         $X = [int]([BirpHarness]::ClientWidth($Hwnd) * $Fx)
         $Y = [int]([BirpHarness]::ClientHeight($Hwnd) * $Fy)
     }
     if ($X -lt 0 -or $Y -lt 0) { throw "Invoke-BirpClick: provide -X/-Y or -Fx/-Fy." }
-    [BirpHarness]::ClickClient($Hwnd, $X, $Y)
+    if ($Right) { [BirpHarness]::RightClickClient($Hwnd, $X, $Y) }
+    else { [BirpHarness]::ClickClient($Hwnd, $X, $Y) }
 }
 
 function Send-BirpKey {
