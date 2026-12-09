@@ -65,6 +65,7 @@
 #include "context.hxx"
 #include "doshelp.hxx"
 #include "colors.h"
+#include "pversion.hxx"
 
 #ifdef _WINDOWS
 #include ".\winsys\ddrawpro.h"
@@ -837,6 +838,21 @@ void MainMenuClick (LONG MenuCombo, LONG ButtonVal)
    ======================================================================== */
 void PaintMainMenu (LONG MenuCombo, LONG )
 {
+	// Show the BirP version in the grey band under the Birthright title, so
+	// players can quote it. The offsets are in the shield art's own pixels.
+	static char szVersion[] = "BirP " BUILD_VERSION;
+	LONG MenuId;
+	LONG ButtonId;
+	LONG X;
+	LONG Y;
+
+	SPLIT_LONG(MenuCombo, MenuId, ButtonId);
+
+	if (GetButtonPosition(MenuId, ButtonId, &X, &Y) == fERROR)
+		return;
+
+	init_gfont(FONT_SANS_8PT);
+	print_text_centered(X + 228, Y + 219, szVersion, BLACK);
 }
 
 /* ========================================================================
