@@ -37,6 +37,9 @@ $MENU_OPTIONS_Y  = 0.75
 $MENU_HELP_Y     = 0.855
 $MENU_QUIT_Y     = 0.90
 
+# The grey band under the Birthright title art, where the BirP version is drawn (issue #113).
+$VERSION_REGION  = @(0.42, 0.445, 0.20, 0.025)
+
 # Multiplayer (main-menu item ~0.804) is intentionally not walked here: from the
 # boot menu it either does nothing (it is gated to the in-game map level) or tears
 # the menu down into multiplayer connection setup, which is hard to back out of and
@@ -129,6 +132,15 @@ function Invoke-BirpScenario {
     # only the menu-items region of the shield (kept clear of the glowing emblem
     # above and the map to the right).
     $menuShot = & $Ctx.Shot 'main-menu' $true $MENU_ITEMS_REGION
+
+    # 2a. The BirP version (issue #113): the window title ends with it, and the main
+    #     menu shows it under the title art.
+    $exe = Join-Path $Ctx.InstallDir 'WINBR.EXE'
+    $version = [System.Diagnostics.FileVersionInfo]::GetVersionInfo($exe).FileVersion
+    $title = Get-BirpWindowTitle -Hwnd $hwnd
+    & $Ctx.Assert ($title -like "*(BirP $version)") "Window title names the BirP version ('$title', file version $version)."
+    $dark = Get-BirpDarkFraction -Path $menuShot -Region $VERSION_REGION
+    & $Ctx.Assert ($dark -ge 0.04) "Main menu shows the BirP version under the title ($([math]::Round($dark * 100, 1))% dark pixels, 4% or more expected)."
 
     # 2b. Begin New Game -> the game-type select panel (Quick Summary / Tutorial /
     #     Full Game / Adventures Only / Battles Only / Historical Background). Open

@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added the BirP version to the main menu, under the Birthright title, and to the window's title bar (Windows), with game test harness checks for both. [#113](https://github.com/birthrightnet/BirP/issues/113)
 - Added a game test harness scenario that checks a low-level wizard can't cast the realm spells above his level. [#91](https://github.com/birthrightnet/BirP/issues/91)
 - Added an F11 "Check level items" debug action and game test harness scenarios that put each level increasing item on and off, in and out of combat, on a battlefield and by hand, checking THAC0, hit points and spells. [#67](https://github.com/birthrightnet/BirP/issues/67)
 

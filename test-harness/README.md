@@ -18,7 +18,8 @@ or log errors.
   player's `advscn.dat` and `advinv.dat` back afterwards.
 
 The first scenario, `boot-and-menus`, boots the game to the title screen, advances
-through the attract loop to the main menu, then walks the top-level menu screens: it
+through the attract loop to the main menu, checks that the window title and the main
+menu both show the BirP version, then walks the top-level menu screens: it
 opens Begin New Game (the game-type select panel) and backs out, opens Load Saved
 Game (the load dialog) and backs out, opens Options and steps through all six
 settings tabs (Game, Battle, Adventure, Music & Sound, Screen, Game Speed), opens and
@@ -230,6 +231,7 @@ function Invoke-BirpScenario {
     #     so a clean process exit is scored as a pass, not a crash.
     # Module functions: Wait-BirpStable, Invoke-BirpClick, Send-BirpKey,
     #                   Compare-BirpFrame, Compare-BirpFrameRegion, Get-BirpClientSize,
+    #                   Get-BirpWindowTitle, Get-BirpDarkFraction,
     #                   Open-BirpDebugWindow, Invoke-BirpDebugAction, Get-BirpLogLines
 }
 ```

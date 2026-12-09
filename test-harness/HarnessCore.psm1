@@ -50,6 +50,7 @@ public static class BirpHarness {
     [DllImport("user32.dll")] public static extern uint MapVirtualKey(uint code, uint type);
     [DllImport("user32.dll")] public static extern IntPtr GetDlgItem(IntPtr h, int id);
     [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int GetClassName(IntPtr h, StringBuilder s, int max);
+    [DllImport("user32.dll", CharSet=CharSet.Auto)] public static extern int GetWindowText(IntPtr h, StringBuilder s, int max);
     public delegate bool EnumProc(IntPtr h, IntPtr p);
     [DllImport("user32.dll")] public static extern bool EnumWindows(EnumProc cb, IntPtr p);
 
@@ -59,6 +60,7 @@ public static class BirpHarness {
     public const uint WM_KEYDOWN = 0x0100, WM_KEYUP = 0x0101;
 
     public static string ClassOf(IntPtr h) { var sb = new StringBuilder(256); GetClassName(h, sb, sb.Capacity); return sb.ToString(); }
+    public static string TitleOf(IntPtr h) { var sb = new StringBuilder(256); GetWindowText(h, sb, sb.Capacity); return sb.ToString(); }
 
     // Find the game's main window for a PID: prefer class "Birthright", else the
     // largest visible top-level window. Returns IntPtr.Zero if none yet.
@@ -126,6 +128,21 @@ public static class BirpHarness {
             using (Bitmap sa = ScaleTo(fa, 320, 240)) using (Bitmap sb = ScaleTo(fb, 320, 240)) {
                 return DiffFractionBitmapsRegion(sa, sb, fx, fy, fw, fh, 100);
             }
+        }
+    }
+
+    // Fraction of the pixels in a sub-rectangle (fractions of the image, as above)
+    // whose R+G+B is at most maxSum. Every pixel is read, so thin text is not missed.
+    public static double DarkFractionFileRegion(string path, double fx, double fy, double fw, double fh, int maxSum) {
+        using (Bitmap b = new Bitmap(path)) {
+            int x0 = Math.Max(0, (int)(fx * b.Width)), y0 = Math.Max(0, (int)(fy * b.Height));
+            int x1 = Math.Min(b.Width, (int)((fx + fw) * b.Width)), y1 = Math.Min(b.Height, (int)((fy + fh) * b.Height));
+            int total = 0, dark = 0;
+            for (int y = y0; y < y1; y++) for (int x = x0; x < x1; x++) {
+                Color c = b.GetPixel(x, y);
+                total++; if (c.R + c.G + c.B <= maxSum) dark++;
+            }
+            return total == 0 ? 0.0 : (double)dark / total;
         }
     }
 
@@ -297,6 +314,27 @@ function Wait-BirpWindow {
 function Get-BirpClientSize {
     param([Parameter(Mandatory)][IntPtr]$Hwnd)
     return [pscustomobject]@{ Width = [BirpHarness]::ClientWidth($Hwnd); Height = [BirpHarness]::ClientHeight($Hwnd) }
+}
+
+function Get-BirpWindowTitle {
+    <# The game window's title bar text. #>
+    param([Parameter(Mandatory)][IntPtr]$Hwnd)
+    return [BirpHarness]::TitleOf($Hwnd)
+}
+
+function Get-BirpDarkFraction {
+    <#
+      Fraction of the pixels in a region of a PNG that are dark (R+G+B at most
+      -MaxSum), with -Region @(fx, fy, fw, fh) as fractions of the image. Use to
+      tell whether dark text was drawn on a light background.
+    #>
+    param(
+        [Parameter(Mandatory)][string]$Path,
+        [Parameter(Mandatory)][double[]]$Region,
+        [int]$MaxSum = 120
+    )
+    if ($Region.Count -ne 4) { throw "Get-BirpDarkFraction: -Region must be @(fx, fy, fw, fh)." }
+    return [BirpHarness]::DarkFractionFileRegion($Path, $Region[0], $Region[1], $Region[2], $Region[3], $MaxSum)
 }
 
 function Save-BirpFrame {
@@ -651,7 +689,7 @@ function Restore-BirpAdventureState {
 
 Export-ModuleMember -Function Get-BirpInstallDir, Get-BirpCdIso, Get-BirpWinIso,
     Mount-BirpIso, Dismount-BirpIso, Start-BirpGame, Wait-BirpWindow,
-    Get-BirpClientSize, Save-BirpFrame, Wait-BirpStable, Invoke-BirpClick, Send-BirpKey,
+    Get-BirpClientSize, Get-BirpWindowTitle, Get-BirpDarkFraction, Save-BirpFrame, Wait-BirpStable, Invoke-BirpClick, Send-BirpKey,
     Open-BirpDebugWindow, Invoke-BirpDebugAction, Get-BirpLogLines,
     Compare-BirpFrame, Compare-BirpFrameRegion, Invoke-BirpClickUntilChanged,
     Invoke-BirpClickUntilReference, Get-BirpLogIssues, Test-BirpCrash, Stop-BirpGame,

@@ -36,6 +36,7 @@ X   machine_post_frame    -does postframe things, such as updating the screen
 #include "sound.hxx"
 #include "fileutil.h"
 #include "logger.h"
+#include "pversion.hxx"
 //#include "game.h"
 #include "mmsystem.h"
 
@@ -157,14 +158,14 @@ static  char  szAppName[]= "Birthright Character Editor";
 static char szClassName[] = "BRCHARED";
 #else
 	#ifdef _FRENCHVER
-	static  char  szAppName[]= "Birthright - Le Pacte des T�n�bres";
+	static  char  szAppName[]= "Birthright - Le Pacte des T�n�bres (BirP " BUILD_VERSION ")";
 	static char szClassName[] = "Birthright";
 	#else
 		#ifdef _GERMANVER
-		static  char  szAppName[]= "Birthright - Die Dunkle Allianz";
+		static  char  szAppName[]= "Birthright - Die Dunkle Allianz (BirP " BUILD_VERSION ")";
 		static char szClassName[] = "Birthright";
 		#else
-			static  char  szAppName[]= "Birthright - The Gorgon's Alliance";
+			static  char  szAppName[]= "Birthright - The Gorgon's Alliance (BirP " BUILD_VERSION ")";
 			static char szClassName[] = "Birthright";
 		#endif
 	#endif
