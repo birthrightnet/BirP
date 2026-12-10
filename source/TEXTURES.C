@@ -24,6 +24,7 @@
 #include <string.h>
 #include <dos.h>
 #include <ctype.h>
+#include <io.h>
 #if defined (_EDIT)
 #include <windows.h>
 #endif
@@ -34,6 +35,7 @@
 #include "machine.h"
 #include "dynamtex.h"
 #include "light.h"
+#include "advcont.h"
 
 /* ------------------------------------------------------------------------
    Notes
@@ -112,6 +114,24 @@ BOOL		gfMessageShown;
 int		gcTextures;
 extern BOOL gfFullBrightness;				// defined in EDIT.C
 #endif
+
+/* ========================================================================
+   Function    - ResolveAdvTexturePath
+   Description - If a custom adventure is mounted and has a loose override
+                 for texture n under its TEXTURES\ folder, points tn at it.
+   Returns     -
+   ======================================================================== */
+static void ResolveAdvTexturePath(char *tn, CSTRPTR n)
+{
+	CSTRPTR szAdvKey = GetContainerAdvKey();
+	if (szAdvKey != NULL && IsSafeAdvPathComponent(n))
+	{
+		char tnLoose[80];
+		sprintf(tnLoose, "ADVENTUR\\%s\\TEXTURES\\%s.PCX", szAdvKey, n);
+		if (access(tnLoose, 0) == 0)
+			strcpy(tn, tnLoose);
+	}
+}
 
 /* ========================================================================
    Function    - get_texture
@@ -407,6 +427,7 @@ long get_texture (char *in, ULONG * o_status)
 	}
 
 	sprintf(tn,"%s%s.pcx",TEXTURE_PATH,n);
+	ResolveAdvTexturePath(tn, n);
 	// [d3-19-97 JPC] Now that we are using resource files,
 	// we can't check whether the actual file exists.
 	// if(Exists(tn))
@@ -681,6 +702,7 @@ long get_floor_texture(char *in)
 	sprintf(textures[t].name,"%s",n);
 
 	sprintf(tn,"%s%s.pcx",TEXTURE_PATH,n);
+	ResolveAdvTexturePath(tn, n);
 
 	// if(Exists(tn))
 	{

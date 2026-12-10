@@ -61,6 +61,10 @@ Added
 
 - The main menu now shows which BirP version you are running, under the Birthright title. On Windows the window's title bar shows it too. (#113)
 
+Changed
+
+- Reworked custom adventures into a containerized format: each adventure now has its own ADVENTUR\<Name> folder containing its resource file, textures, preview image, description, and WAD. New [Title] and [Realm] fields in the scene file allow custom titles and setting the realm location as hard-coded adventures already have. (#140)
+
 Fixed
 
 - Realm spells now need the caster level the manual lists, and computer rulers follow the same rule. A spell your ruler isn't high enough level for is greyed out with the level it needs. Items that raise your level count. (#91)

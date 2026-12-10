@@ -90,6 +90,8 @@ extern CSTRPTR				*szFileNames;			/* resmanag.c */
 //    And the memory manager needs access to this data.
 extern UBYTE				*gResFlags;
 extern UBYTE				*giResFileNames;
+extern char                  gszResFileNames[][13];        // resource file names, indexed by file slot
+extern char                  gszResFilePaths[][_MAX_PATH]; // full path each file was opened from, indexed by file slot
 #endif
 extern UBYTE				iNextFileNameAvail;		/* resmanag.c */
 extern BOOL					fNewRes;				/* resmanag.c */
@@ -113,32 +115,33 @@ extern "C" {
 #endif
 
 /* resmanag.c */
-void DeleteResFile (CSTRPTR szFileName);
-void ReleaseResFile (LONG iFile);
-LONG GetOpenResFileSlot ();
-SHORT OpenResFile_ (CSTRPTR szFileName);
-void  ScanResFiles ();
-void CopyResFile (CSTRPTR szResFileName, CSTRPTR szDestPath);
-SHORT _GetResource_ (CSTRPTR szResName, BOOL fSetPal, BOOL fLockRes, BOOL fRotated);
-SHORT Query_iResBlock (SHORT i);
-SHORT PutPCX (SHORT iS, USHORT x, USHORT y, USHORT width, USHORT height, CSTRPTR szFileName);
-SHORT PutScreen (SHORT iS, USHORT x, USHORT y, USHORT width, USHORT height, CSTRPTR szFileName);
-SHORT RegisterResExtention ( CSTRPTR sExtention,
-							   PFRESLOAD LoadProc,
-							   PFRESDISPOSE DisposeProc,
-							   PFRESSETPURGE SetPurgeProc,
-							   PFRESCLRPURGE ClrPurgeProc,
-							   PFRESHASH HashProc );
-BOOL  DisposeResExtension ( CHAR * szExtension );
-SHORT DisposRes (SHORT iResBlk, SHORT iMemBlk);
-SHORT ReleaseRes (SHORT iResBlk);
-SHORT SetPurgeRes (SHORT iResBlk, SHORT iMemBlk);
-SHORT ClrPurgeRes (SHORT iResBlk, SHORT iMemBlk);
-ULONG HashCRC(CSTRPTR szResName);
-ULONG HashID(CSTRPTR szFileName);
+void   DeleteResFile(CSTRPTR szFileName);
+void   ReleaseResFile(LONG iFile);
+LONG   GetOpenResFileSlot();
+SHORT  OpenResFile_(CSTRPTR szFileName);
+SHORT  OpenResFileAtPath(CSTRPTR szPathname, CSTRPTR szFileName);
+void   ScanResFiles();
+void   CopyResFile(CSTRPTR szResFileName, CSTRPTR szDestPath);
+SHORT  _GetResource_(CSTRPTR szResName, BOOL fSetPal, BOOL fLockRes, BOOL fRotated);
+SHORT  Query_iResBlock(SHORT i);
+SHORT  PutPCX(SHORT iS, USHORT x, USHORT y, USHORT width, USHORT height, CSTRPTR szFileName);
+SHORT  PutScreen(SHORT iS, USHORT x, USHORT y, USHORT width, USHORT height, CSTRPTR szFileName);
+SHORT  RegisterResExtention(CSTRPTR       sExtention,
+	                        PFRESLOAD     LoadProc,
+	                        PFRESDISPOSE  DisposeProc,
+	                        PFRESSETPURGE SetPurgeProc,
+	                        PFRESCLRPURGE ClrPurgeProc,
+	                        PFRESHASH     HashProc);
+BOOL   DisposeResExtension(CHAR *szExtension);
+SHORT  DisposRes(SHORT iResBlk, SHORT iMemBlk);
+SHORT  ReleaseRes(SHORT iResBlk);
+SHORT  SetPurgeRes(SHORT iResBlk, SHORT iMemBlk);
+SHORT  ClrPurgeRes(SHORT iResBlk, SHORT iMemBlk);
+ULONG  HashCRC(CSTRPTR szResName);
+ULONG  HashID(CSTRPTR szFileName);
 USHORT CheckSum(SHORT i);
-SHORT _TestAndLoadFromResFile_ (CSTRPTR szResName, BOOL fLockRes);
-LONG ResourceFileAccess (CSTRPTR pszFile);
+SHORT  _TestAndLoadFromResFile_(CSTRPTR szResName, BOOL fLockRes);
+LONG   ResourceFileAccess(CSTRPTR pszFile);
 
 // Call before initializing the memory manager. Or inside the memory
 // manager init fn.

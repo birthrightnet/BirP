@@ -49,10 +49,11 @@ LONG DoGetGameData(LONG lArray_Id, LONG lStruct_Id, LONG lArray_Index);
 
 typedef struct {
 	CSTRPTR name;
-	SHORT	difficulty;
-	BOOL	available;
-	LONG	realm;
-	SHORT	iPlaces;		// index to matching Places array entry
+	SHORT   difficulty;
+	BOOL    available;
+	LONG    realm;
+	SHORT   iPlaces;     // index to matching Places array entry
+	CHAR    szTitle[64]; // Custom adventure title
 } ADV_SITE;
 
 //the "available" field in the above structure isn't really a bool

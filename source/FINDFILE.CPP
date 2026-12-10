@@ -32,6 +32,7 @@
 #include "fopen.h"
 #include "findfile.hxx"
 #include "scene.hxx"
+#include "advcont.h"
 #include "multimap.hxx"
 #include "vector.hxx"
 #include "realm.hxx"
@@ -63,9 +64,9 @@ extern DECL_VECTOR_CLASS_S(ADV_SITE,advsite,MAX_SITES);
 
 /* ========================================================================
    Function    - FindUserSceneFiles
-	Description - Scan SCENES\ for user scene files
-	Returns     - TRUE = found any files, FALSE = no files
-	======================================================================== */
+   Description - Scan ADVENTUR\ for user adventure containers
+   Returns     - TRUE = found any files, FALSE = no files
+   ======================================================================== */
 BOOL FindUserSceneFiles ( char * pPath, char * pExt )
 {
 	CHAR				ScenePath[128];
@@ -78,36 +79,42 @@ BOOL FindUserSceneFiles ( char * pPath, char * pExt )
 	SCENE::SCENE_DATA	SceneData;
 	char				SceneNames[MAX_SCENE_FILES][13];
 	(void)fPtr;
-	
-	// build path to scene directory with wildcard extention
-	sprintf(ScenePath, "%s*%s", pPath, pExt);
-	
+
+	// build wildcard path to the adventure directory
+	sprintf(ScenePath, "%s*", pPath);
+
 	// find first file
-	lFileDesc =_dos_findfirst(ScenePath, _A_NORMAL, &FileData);
-	
+	lFileDesc = _dos_findfirst(ScenePath, _A_SUBDIR, &FileData);
+
 	// no files found
 	if ( lFileDesc != 0 )
 		return FALSE;
 
 	// clear name array
 	memset( &SceneNames[0][0], 0, MAX_SCENE_FILES*13 );
-	
+
 	// open directory and read scene file names
 	oldFileMode = SetFileMode( FILEOPEN_HARDDRIVE_ONLY );
 	// paw through the whole dir for each scene file
 	do
 	{
+		// skip files and relative pathing
+		if (!(FileData.attrib & _A_SUBDIR) ||
+		    strcmp(FileData.name, ".") == 0 ||
+		    strcmp(FileData.name, "..") == 0)
+			continue;
+
 		strcpy(&SceneNames[cFiles][0], FileData.name);
-		
+
 		// check for too many files
 		if ( ++cFiles >= MAX_SCENE_FILES )
 			break;
-			
-	} while ( _dos_findnext(&FileData) == 0 );	
+
+	} while (_dos_findnext(&FileData) == 0);
 
 	// close directory
 	_dos_findclose( &FileData );
-	
+
 	// read and fixup scene files array
 	SHORT UserSceneCount = MAX_SITES;
 	for ( cFiles = 0; cFiles < MAX_SCENE_FILES; cFiles++)
@@ -115,13 +122,13 @@ BOOL FindUserSceneFiles ( char * pPath, char * pExt )
 		// done if name is null
 		if ( SceneNames[cFiles][0] == 0 )
 			break;
-			
-		// open this file
-		sprintf(ScenePath, "%s%s", pPath, &SceneNames[cFiles][0] );
-		
+
+		sprintf(ScenePath, "%s%s\\%s%s", pPath, &SceneNames[cFiles][0],
+		        &SceneNames[cFiles][0], pExt);
+
 		// read the user scene file data
 		SceneType = mfReadUserSceneData( ScenePath, &SceneData );
-		
+
 		// check to see if this is a user scene file
 		// and add this scene to the adventure list
 		if ( SceneType == SCENE::USER_SCENE )
@@ -130,24 +137,30 @@ BOOL FindUserSceneFiles ( char * pPath, char * pExt )
 			// remove extention
 			if((Dot = strchr(SceneData.szWadName, '.')) != NULL)
 				Dot[0] = 0;
-			
-			strncpy(advsite[UserSceneCount].name, SceneData.szWadName,8);
-			advsite[UserSceneCount].difficulty = SceneData.sSceneDiff;
-			advsite[UserSceneCount].available = SELECTABLE;
-			advsite[UserSceneCount].realm = REALM::MONSTERS;
-			advsite[UserSceneCount].iPlaces = -1;
-			
-			// next slot
-			UserSceneCount++;
+
+			if (IsSafeAdvPathComponent(SceneData.szWadName))
+			{
+				strncpy(advsite[UserSceneCount].name, SceneData.szWadName, 8);
+				advsite[UserSceneCount].difficulty = SceneData.sSceneDiff;
+				advsite[UserSceneCount].available = SELECTABLE;
+				advsite[UserSceneCount].realm = SceneData.lRealm;
+				advsite[UserSceneCount].iPlaces = -1;
+				strncpy(advsite[UserSceneCount].szTitle, SceneData.szTitle,
+				        sizeof(advsite[UserSceneCount].szTitle) - 1);
+				advsite[UserSceneCount].szTitle[sizeof(advsite[UserSceneCount].szTitle) - 1] = 0;
+
+				// next slot
+				UserSceneCount++;
+			}
 		}
-		
+
 		// only allow MAX_ADV_SITES scene files
 		if ( UserSceneCount >= MAX_ADV_SITES)
 			break;
 	}
-	
+
 	// reset file access mode
 	SetFileMode( oldFileMode );
-	
+
 	return TRUE;
 }

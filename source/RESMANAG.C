@@ -146,9 +146,10 @@ char *	gszBasicResFiles[] = {
 	""
 };
 
-char  gszResFileNames[cMAXRESFILES][13];// resource file names
-BOOL  gfResFileInUse[cMAXRESFILES];     // flag whether any resource file is
-                                        // using this slot
+char gszResFileNames[cMAXRESFILES][13];        // resource file names
+char gszResFilePaths[cMAXRESFILES][_MAX_PATH]; // full path each file was opened from
+BOOL gfResFileInUse[cMAXRESFILES];             // flag whether any resource file is
+                                               // using this slot
 
 #endif
 
@@ -438,24 +439,27 @@ void DeleteResFile (CSTRPTR szFileName)
 	(void)szFileName;
 }
 
-
 // ---------------------------------------------------------------------------
-// Function		-	ReleaseResFile
-//	Description	-	Removes a resource file from the "in use" list.
+// Function    - ReleaseResFile
+// Description - Removes a resource file from the "in use" list, and
+//               releases every resource slot that pointed into it.
 // ---------------------------------------------------------------------------
 void ReleaseResFile (LONG iFile)
 {
-	(void)iFile;
+	LONG iResource;
 
-// 	if (gfResFileInUse[iFile])
-// 	{
-// 		gfResFileInUse[iFile] = FALSE;
-// 		for (iResource = 0; iResource < iMaxResSlots; iResource++)
-// 		{
-// 			if (giResFileNames[iResource] == iFile)
-// 				giResFileNames[iResource] = 0;
-// 		}
-// 	}
+	if (!gfResFileInUse[iFile])
+		return;
+
+	gfResFileInUse[iFile] = FALSE;
+
+	for (iResource = 0; iResource < iMaxResSlots; iResource++)
+	{
+		if (giResFileNames[iResource] == iFile)
+		{
+			ReleaseRes((SHORT)iResource);
+		}
+	}
 }
 
 
@@ -479,41 +483,53 @@ LONG GetOpenResFileSlot ()
 	return cMAXRESFILES;						// indicates failure
 }
 
-
 // ---------------------------------------------------------------------------
-// Function		-	OpenResFile_
-//	Description	-	Opens a specified resource file and scans through it to
-//                record what resources are in it.
-//	Returns		-	fNOERR if it opened correctly, fERROR if not.
-// Notes:
-//	The following variables and arrays are altered:
-// 		ULONG	lResNameCRC[]    - lResNameCRC is copied to here
-// 		ULONG	gcbResOffset[]   - offset into the RES file for the resource
-// 		UBYTE	giResFileNames[] - the index into gszResFileNames[] for this res file
-// 		WORD	iResBlock[]      - set to fERROR
+// Function    - OpenResFile_
+// Description - Opens a specified standard resource file and scans through
+//                it to record what resources are in it.
+// Returns     - fNOERR if it opened correctly, fERROR if not.
 // ---------------------------------------------------------------------------
-SHORT OpenResFile_ (CSTRPTR szFileName)
+SHORT OpenResFile_(CSTRPTR szFileName)
 {
-	RESFILE_HEADER	rfHeader;
-	LONG		iFileName;
-	LONG		i;
-	int		file;
-	char		szPathname[_MAX_PATH];
-
-	if (fReport & fREPORT_RESMGR)
-		logInfo("Entered OpenResFile - opening file %s", szFileName);
+	char szPathname[_MAX_PATH];
 
 	// the wave file depends on language in use
-	if(0 == strncmp("wave", szFileName,4) )
-		sprintf (szPathname, "%s%s%s", InstallPath, RESFILE_PATH, szFileName);
+	if (0 == strncmp("wave", szFileName, 4))
+		sprintf(szPathname, "%s%s%s", InstallPath, RESFILE_PATH, szFileName);
 	else
-		sprintf (szPathname, "%s%s", RESFILE_PATH, szFileName);
+		sprintf(szPathname, "%s%s", RESFILE_PATH, szFileName);
+
+	return OpenResFileAtPath(szPathname, szFileName);
+}
+
+// ---------------------------------------------------------------------------
+// Function    - OpenResFileAtPath
+// Description - Opens a resource file from a custom path and scans through it
+//               to record what resources are in it.
+// Returns     - fNOERR if it opened correctly, fERROR if not.
+// Notes:
+// The following variables and arrays are altered:
+//     ULONG lResNameCRC[]    - lResNameCRC is copied to here
+//     ULONG gcbResOffset[]   - offset into the RES file for the resource
+//     UBYTE giResFileNames[] - the index into gszResFileNames[] for this res file
+//     WORD  iResBlock[]      - set to fERROR
+// ---------------------------------------------------------------------------
+SHORT OpenResFileAtPath(CSTRPTR szPathname, CSTRPTR szFileName)
+{
+	RESFILE_HEADER rfHeader;
+	LONG           iFileName;
+	LONG           i;
+	int            file;
+
+	if (fReport & fREPORT_RESMGR)
+		logInfo("Entered OpenResFile - opening file %s", szPathname);
+
 	file = DiskOpen(szPathname);	/* try to open the file */
 	if (file == fERROR)
 	{
-// #if defined (_DEBUG)
-// 		fatal_error("RESMANAG ERROR - could not open resource file %s\n",szFileName);
-// #endif
+		// #if defined (_DEBUG)
+		// 		fatal_error("RESMANAG ERROR - could not open resource file %s\n", szPathname);
+		// #endif
 		return (SHORT)fERROR;
 	}
 
@@ -529,6 +545,8 @@ SHORT OpenResFile_ (CSTRPTR szFileName)
 	}
 
 	strncpy (gszResFileNames[iFileName], szFileName, 12);
+	strncpy(gszResFilePaths[iFileName], szPathname, _MAX_PATH - 1);
+	gszResFilePaths[iFileName][_MAX_PATH - 1] = 0;
 	gfResFileInUse[iFileName] = TRUE;
 	lseek (file, 0, SEEK_SET);
 	read (file, &rfHeader, sizeof (rfHeader));
@@ -694,9 +712,8 @@ UseThisSlot:
 		}
 	}
 	DiskClose (file);
-	return fNOERR;
+	return (SHORT)iFileName;
 }
-
 
 // ---------------------------------------------------------------------------
 // Function		-	ScanResFiles
@@ -1484,10 +1501,7 @@ SHORT LoadCompressedDataFromResFile (
 
 	iFileName = giResFileNames[iResFileSlot];
 
-	if(0 == strncmp("wave", gszResFileNames[iFileName],4) )
-		sprintf (szPathname, "%s%s%s", InstallPath, RESFILE_PATH, gszResFileNames[iFileName]);
-	else
-		sprintf (szPathname, "%s%s", RESFILE_PATH, gszResFileNames[iFileName]);
+	strcpy(szPathname, gszResFilePaths[iFileName]);
 
 	file = DiskOpen (szPathname);		// try to open the file
 	if (file == fERROR)					// could not open file
