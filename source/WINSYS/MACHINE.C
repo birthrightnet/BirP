@@ -229,6 +229,12 @@ void AppIdle(void)
 {
 	if(!fQuitting && fAppHasFocus)
 		MainLoop();
+	else if(!fQuitting)
+	{
+		WindowsMessages();	// drain first, so WaitMessage only waits for new input
+		if(!fQuitting)
+			WaitMessage();	// paused in the background: sleep until Windows has something for us
+	}
 
 	WindowsMessages();
 }
