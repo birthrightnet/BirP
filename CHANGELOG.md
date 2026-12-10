@@ -17,6 +17,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed the Windows game keeping a CPU core busy, even when idle on a menu or paused in the background. [#147](https://github.com/birthrightnet/BirP/issues/147)
 - Fixed realm spells being castable below the caster level the manual requires, for computer rulers too. [#91](https://github.com/birthrightnet/BirP/issues/91)
 - Fixed items that raise a character's level not improving THAC0, hit points, priest spells, a magic user's strength in army battles, realm spell reach or how hard they are for you to assassinate. [#67](https://github.com/birthrightnet/BirP/issues/67)
 - Fixed a release drafted before its tag was pushed coming out with no release notes. [#134](https://github.com/birthrightnet/BirP/issues/134)

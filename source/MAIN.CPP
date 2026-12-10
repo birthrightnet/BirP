@@ -457,6 +457,10 @@ static void machine_post_frame()
 		while(lTime == get_time())
 		{
 			//draw_cursor();
+#ifdef _WINDOWS
+			// Rest until the next tick instead of spinning a whole CPU core.
+			Sleep(1);
+#endif
 		}
 	}
 
