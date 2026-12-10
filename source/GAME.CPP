@@ -838,8 +838,8 @@ void MainMenuClick (LONG MenuCombo, LONG ButtonVal)
    ======================================================================== */
 void PaintMainMenu (LONG MenuCombo, LONG )
 {
-	// Show the BirP version in the grey band under the Birthright title, so
-	// players can quote it. The offsets are in the shield art's own pixels.
+	// Show the BirP version under the Birthright title, right-aligned with the
+	// end of its T, so players can quote it. Offsets are in the shield art's pixels.
 	static char szVersion[] = "BirP " BUILD_VERSION;
 	LONG MenuId;
 	LONG ButtonId;
@@ -852,7 +852,7 @@ void PaintMainMenu (LONG MenuCombo, LONG )
 		return;
 
 	init_gfont(FONT_SANS_8PT);
-	print_text_centered(X + 228, Y + 219, szVersion, BLACK);
+	print_text_centered(X + 327 - (gtext_width(szVersion) / 2), Y + 220, szVersion, BLACK);
 }
 
 /* ========================================================================
