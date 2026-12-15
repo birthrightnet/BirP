@@ -552,6 +552,9 @@ SHORT OpenResFileAtPath(CSTRPTR szPathname, CSTRPTR szFileName)
 	read (file, &rfHeader, sizeof (rfHeader));
 	if (rfHeader.versionResFile != RESUTIL_VERSION)
 	{
+		gfResFileInUse[iFileName] = FALSE;
+		gszResFileNames[iFileName][0] = 0;
+		gszResFilePaths[iFileName][0] = 0;
 		DiskClose (file);
 #if defined (_DEBUG)
 		fatal_error("RESMANAG ERROR - incorrect version\n");

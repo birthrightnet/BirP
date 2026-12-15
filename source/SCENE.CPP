@@ -563,8 +563,8 @@ SCENE::SCENE_TYPE mfReadUserSceneData(
 
 	if (fp == NULL)
 	{
-		fatal_error("SCENE::mfReadSceneFile Unable to open scene file %s\n",
-		            cpScenePath);
+		logWarn("SCENE::mfReadUserSceneData Unable to open scene file %s; skipping container",
+		        cpScenePath);
 		return SceneType;
 	}
 

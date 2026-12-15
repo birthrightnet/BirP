@@ -142,7 +142,7 @@ static void DescribeAdvPrep(void);
 static void AdvPrepIncTut(LONG, LONG);
 static void MagicPrep(SHORT AdvIndex);
 static void MountAdvResFile(SHORT iSiteIndex);
-static void UnmountAdvResFile(void);
+void UnmountAdvResFile(void);
 
 void BuildAdventureList(void);
 
@@ -292,7 +292,7 @@ static void MountAdvResFile(SHORT iSiteIndex)
                  currently mounted, if any.
    Returns     -
    ======================================================================== */
-static void UnmountAdvResFile(void)
+void UnmountAdvResFile(void)
 {
 	if (hMountedAdvResFile != fERROR)
 	{
@@ -1198,8 +1198,6 @@ static void MagicPrep(SHORT AdvIndex)
 void AdvPrepReturn(LONG, LONG)
 {
 	LONG	who, me;	  // loop index, unit# of selection
-
-	UnmountAdvResFile();
 
 	for (who = 0; who < LIST_SIZE; ++who)
 	{
