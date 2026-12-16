@@ -11,12 +11,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added an F11 "Check holding limits" debug action and a game test harness scenario that check no province starts with more holding levels than it allows. [#68](https://github.com/birthrightnet/BirP/issues/68)
 - Added the BirP version to the main menu, under the Birthright title, and to the window's title bar (Windows), with game test harness checks for both. [#113](https://github.com/birthrightnet/BirP/issues/113)
 - Added a game test harness scenario that checks a low-level wizard can't cast the realm spells above his level. [#91](https://github.com/birthrightnet/BirP/issues/91)
 - Added an F11 "Check level items" debug action and game test harness scenarios that put each level increasing item on and off, in and out of combat, on a battlefield and by hand, checking THAC0, hit points and spells. [#67](https://github.com/birthrightnet/BirP/issues/67)
 
 ### Fixed
 
+- Fixed thirteen starting holdings that were the wrong type, such as South Anuire Shipping's guild in Aerele set up as a source, and Giant's Fastness starting below its source's magic level. [#68](https://github.com/birthrightnet/BirP/issues/68)
 - Fixed the Windows game keeping a CPU core busy, even when idle on a menu or paused in the background. [#147](https://github.com/birthrightnet/BirP/issues/147)
 - Fixed realm spells being castable below the caster level the manual requires, for computer rulers too. [#91](https://github.com/birthrightnet/BirP/issues/91)
 - Fixed items that raise a character's level not improving THAC0, hit points, priest spells, a magic user's strength in army battles, realm spell reach or how hard they are for you to assassinate. [#67](https://github.com/birthrightnet/BirP/issues/67)
