@@ -33,6 +33,7 @@
 #include "itemutil.hxx"
 #include "logger.h"
 #include "memmanag.h"
+#include "places.hxx"
 #include "playstat.hxx"
 #include "regents.hxx"
 #include "scene.hxx"
@@ -134,7 +135,11 @@ enum DEBUG_TEST_ACTION
 	/* Give the first priest an Ioun Fist so a test can drop it by hand, then
 	   check what dropping it did (issue 67). */
 	DEBUG_TEST_ACTION_SETUP_LEVEL_DROP,
-	DEBUG_TEST_ACTION_CHECK_LEVEL_DROP
+	DEBUG_TEST_ACTION_CHECK_LEVEL_DROP,
+
+	/* Check that no province holds more law, temple, guild or source levels
+	   than the province allows (issue 68). */
+	DEBUG_TEST_ACTION_CHECK_HOLDING_LIMITS
 };
 
 /* ========================================================================
@@ -1948,6 +1953,82 @@ static void DebugCorruptAdvScenarioFile(char *cpResult, LONG resultLen)
 		sizeBefore, sizeBefore + 1);
 }
 
+/* ========================================================================
+	Function	- DebugCheckHoldingLimits
+	Description - Adds up each province's law, temple, guild and source
+				  levels and logs every type over the province's limit: its
+				  level for law, temples and guilds, its magic level for
+				  sources (issue 68).
+	Parameters	- cpMessage : buffer that receives the result text.
+				  maxLen    : capacity of cpMessage in bytes.
+	Returns		- (void)
+	======================================================================== */
+static void DebugCheckHoldingLimits(char *cpMessage, LONG maxLen)
+{
+	LONG	checked = 0;
+	LONG	over = 0;
+	LONG	p;
+
+	for (p = 1; p < PROVINCE_COUNT; ++p)
+	{
+		LONG	law = 0, temple = 0, guild = 0, source = 0;
+		LONG	first = province[p].FirstPlace;
+		LONG	i = first;
+		LONG	next = first;
+		LONG	steps = 0;
+
+		if (first <= 0 || first >= MAX_PLACES)
+			continue;
+
+		/* Walk the province's holdings; the last one links to 0. */
+		while (next != 0 && i > 0 && i < MAX_PLACES && steps++ < MAX_PLACES)
+		{
+			switch (places[i].Icon)
+			{
+				case LAW1_ICON:		law += places[i].Level;		break;
+				case TEMPLE1_ICON:	temple += places[i].Level;	break;
+				case GUILD1_ICON:	guild += places[i].Level;	break;
+				case SOURCE1_ICON:	source += places[i].Level;	break;
+				default:			break;
+			}
+			next = places[i].NextPlace;
+			i = first + next;
+		}
+		++checked;
+
+		if (law > province[p].CivLevel)
+		{
+			++over;
+			logInfo("[TEST] issue-68 FAIL %s: law %ld over province level %d",
+				DebugProvinceName(p), law, province[p].CivLevel);
+		}
+		if (temple > province[p].CivLevel)
+		{
+			++over;
+			logInfo("[TEST] issue-68 FAIL %s: temples %ld over province level %d",
+				DebugProvinceName(p), temple, province[p].CivLevel);
+		}
+		if (guild > province[p].CivLevel)
+		{
+			++over;
+			logInfo("[TEST] issue-68 FAIL %s: guilds %ld over province level %d",
+				DebugProvinceName(p), guild, province[p].CivLevel);
+		}
+		if (source > province[p].MagLevel)
+		{
+			++over;
+			logInfo("[TEST] issue-68 FAIL %s: sources %ld over magic level %d",
+				DebugProvinceName(p), source, province[p].MagLevel);
+		}
+	}
+
+	logInfo("[TEST] issue-68 summary: %ld provinces checked, %ld holding totals over a limit",
+		checked, over);
+	snprintf(cpMessage, maxLen,
+		"Holding limits: %ld provinces checked, %ld totals over a limit. See winbr.log.",
+		checked, over);
+}
+
 /* -----------------------------------------------------------------------
    Win32 child-window control IDs used by the debug test window.
    Values are in the 4100 range to avoid collisions with any standard
@@ -2002,7 +2083,10 @@ enum
 
 	/* "Set up a level item drop" and "Check the level item drop" push-buttons. */
 	DBGWIND_CTL_SETUP_DROP_BTN = 4115,
-	DBGWIND_CTL_CHECK_DROP_BTN = 4116
+	DBGWIND_CTL_CHECK_DROP_BTN = 4116,
+
+	/* "Check holding limits" push-button. */
+	DBGWIND_CTL_HOLDING_LIMITS_BTN = 4117
 };
 
 /* TRUE once "BirpDebugTestWindow" has been successfully registered with
@@ -2150,6 +2234,12 @@ static LRESULT CALLBACK DebugWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 				WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
 				12, 554, 418, 24,
 				hwnd, (HMENU)DBGWIND_CTL_CHECK_DROP_BTN, GetModuleHandle(NULL), NULL);
+
+			CreateWindowEx(0, "BUTTON",
+				"Check holding limits - no province over its level (realm)",
+				WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+				12, 584, 418, 24,
+				hwnd, (HMENU)DBGWIND_CTL_HOLDING_LIMITS_BTN, GetModuleHandle(NULL), NULL);
 			return 0;
 
 		case WM_COMMAND:
@@ -2242,6 +2332,12 @@ static LRESULT CALLBACK DebugWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 				DestroyWindow(hwnd);
 				return 0;
 			}
+			if (id == DBGWIND_CTL_HOLDING_LIMITS_BTN)
+			{
+				gSelectedAction = DEBUG_TEST_ACTION_CHECK_HOLDING_LIMITS;
+				DestroyWindow(hwnd);
+				return 0;
+			}
 			if (id == DBGWIND_CTL_CHECK_DROP_BTN)
 			{
 				gSelectedAction = DEBUG_TEST_ACTION_CHECK_LEVEL_DROP;
@@ -2329,7 +2425,7 @@ static DEBUG_TEST_ACTION DebugShowWindowAndGetSelection(char *cpItemName, LONG m
 	LONG x = CW_USEDEFAULT;
 	LONG y = CW_USEDEFAULT;
 	LONG width = 460;
-	LONG height = 640;
+	LONG height = 670;
 	RECT parentRect;
 
 	if (!DebugEnsureWindowClass())
@@ -2565,6 +2661,13 @@ void DebugShowTestWindow(LONG, LONG)
 		char message[256];
 
 		DebugCheckLevelItemDrop(message, sizeof(message));
+		DebugShowResult("Debug Test", message);
+	}
+	else if (selectedAction == DEBUG_TEST_ACTION_CHECK_HOLDING_LIMITS)
+	{
+		char message[256];
+
+		DebugCheckHoldingLimits(message, sizeof(message));
 		DebugShowResult("Debug Test", message);
 	}
 #else

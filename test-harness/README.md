@@ -87,6 +87,13 @@ Spell on Ilien's own province. Clicking Legion of the Dead or Death Plague must
 change nothing. Clicking Alchemy must open its options, which proves the clicks
 land on the list.
 
+`realm-holding-limits` covers the starting holdings
+([issue #68](https://github.com/birthrightnet/BirP/issues/68)). It starts an
+Expert game as Ilien and presses the F11 "Check holding limits" action, which
+adds up every province's law, temple, guild and source levels. No province may
+hold more than its level, or more sources than its magic level. Needs a DEBUG
+WIN build.
+
 `level-items` covers items that raise a character's level
 ([issue #67](https://github.com/birthrightnet/BirP/issues/67)). It starts an
 adventure and presses the F11 "Check level items" action twice, once exploring

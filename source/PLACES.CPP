@@ -89,10 +89,10 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /* 56 */   { 0000,  0000,  REALM::DIEMED,                                  4,  CASTLE1_ICON, 0,0,0,0,0,1,0, 3,  1,"aerel_mw", fERROR},
 /* 57 */   {  672,  1754,  REALM::DIEMED,                                  3,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
 /* 58 */   { 0000,  0000,  REALM::ORTHODOX_IMPERIAL_TEMPLE_OF_HAELYN,      4,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
-/* 59 */   { 0000,  0000,  REALM::AVANIL,                                  0,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  4, NULL     , fERROR},
+/* 59 */   { 0000,  0000,  REALM::AVANIL,                                  0,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  4, NULL     , fERROR},
 /* 60 */   { 0000,  0000,  REALM::PORT_OF_CALL_EXCHANGE,                   2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  5, NULL     , fERROR},
 /* 61 */   {  688,  1759,  REALM::WIZARD_HERMEDHIE,                        1,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  6, NULL     , fERROR},
-/* 62 */   { 0000,  0000,  REALM::S_ANUIRE_SHIPPING_AND_IMPORTS,           2,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  7, NULL     , fERROR},
+/* 62 */   { 0000,  0000,  REALM::S_ANUIRE_SHIPPING_AND_IMPORTS,           2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  7, NULL     , fERROR},
 /* 63 */   {  652,  1748,  REALM::DIEMED,                                  0,  SEAPORT_ICON, 0,0,0,0,0,1,0,33,  0, NULL     , fERROR},
 /*---------- Bliene  (Diemed) ----------*/                                                   
 /* 64 */   { 0000,  0000,  REALM::DIEMED,                                  2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
@@ -102,7 +102,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /*---------- Ciliene  (Diemed) ----------*/                                                  
 /* 68 */   { 0000,  0000,  REALM::DIEMED,                                  4,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
 /* 69 */   {  590,  1607,  REALM::ORTHODOX_IMPERIAL_TEMPLE_OF_HAELYN,      6,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
-/* 70 */   { 0000,  0000,  REALM::AVANIL,                                  2,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
+/* 70 */   { 0000,  0000,  REALM::AVANIL,                                  2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
 /* 71 */   { 0000,  0000,  REALM::PORT_OF_CALL_EXCHANGE,                   3,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  4, NULL     , fERROR},
 /* 72 */   {  499,  1615,  REALM::ENDIER_HEARTLANDS_OUTFITTERS,            3,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Duene  (Diemed) ----------*/                                                    
@@ -136,7 +136,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /* 94 */   { 0000,  0000,  REALM::PORT_OF_CALL_EXCHANGE,                   2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
 /* 95 */   { 0000,  0000,  REALM::IMPREGNABLE_HEART_OF_HAELYN,             0,  TEMPLE1_ICON,  0,0,0,0,0,1,0, 0,  4, NULL     , fERROR},
 /* 96 */   { 0000,  0000,  REALM::ILIEN,                                   1,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  5, NULL     , fERROR},
-/* 97 */   { 0000,  0000,  REALM::S_ANUIRE_SHIPPING_AND_IMPORTS,           2,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
+/* 97 */   { 0000,  0000,  REALM::S_ANUIRE_SHIPPING_AND_IMPORTS,           2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Braeme  (Medoere) ----------*/                                                  
 /* 112 */   {  831,  1660,  REALM::MEDOERE,                                3,  CASTLE1_ICON, 0,0,0,0,0,1,0, 5,  1,"braem_mw", fERROR},
 /* 113 */   {  855,  1711,  REALM::MEDOERE,                                1,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
@@ -229,7 +229,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /*---------- Lindholme  (Talinie) ----------*/                                               
 /* 184 */   { 0000,  0000,  REALM::N_IMPERIAL_TEMPLE_OF_HAELYN,            3,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
 /* 185 */   { 0000,  0000,  REALM::N_IMPERIAL_TEMPLE_OF_HAELYN,            4,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
-/* 186 */   { 0000,  0000,  REALM::BOERUINE,                               2,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
+/* 186 */   { 0000,  0000,  REALM::BOERUINE,                               2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
 /* 187 */   { 0000,  0000,  REALM::TALINIE,                                2,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Seaport  (Talinie) ----------*/                                                 
 /* 190 */   { 0000,  0000,  REALM::BOERUINE,                               1,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
@@ -297,7 +297,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /*---------- Wilder's Gorge  (Taeghas) ----------*/                                          
 /* 252 */   { 0000,  0000,  REALM::AVANIL,                                 1,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
 /* 253 */   { 0000,  0000,  REALM::AVANIL,                                 1,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
-/* 254 */   { 0000,  0000,  REALM::BOERUINE,                               0,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
+/* 254 */   { 0000,  0000,  REALM::BOERUINE,                               0,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
 /* 255 */   { 0000,  0000,  REALM::TAEGHAS,                                6,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- AVANIL ----------*/                                                             
 /*---------- Anuire  (Avanil) ----------*/                                                   
@@ -555,9 +555,9 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /*---------- ALAMIE ----------*/                                                             
 /*---------- Alaroine  (Alamie) ----------*/                                                 
 /* 472 */   { 0000,  0000,  REALM::ALAMIE,                                 4,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
-/* 473 */   { 0000,  0000,  REALM::AVANIL,                                 2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
+/* 473 */   { 0000,  0000,  REALM::AVANIL,                                 2,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
 /* 474 */   { 0000,  0000,  REALM::CELESTIAL_JEWEL_OF_SARIMIE,             3,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
-/* 475 */   { 0000,  0000,  REALM::GHOERE,                                 2,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  4, NULL     , fERROR},
+/* 475 */   { 0000,  0000,  REALM::GHOERE,                                 2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  4, NULL     , fERROR},
 /* 476 */   { 0000,  0000,  REALM::CARIELE,                                3,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Deseirain  (Alamie) ----------*/                                                
 /* 477 */   { 0000,  0000,  REALM::ALAMIE,                                 3,  CASTLE1_ICON, 0,0,0,0,0,1,0,17,  1,"lofto_mw", fERROR},
@@ -591,7 +591,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /* 500 */   { 0000,  0000,  REALM::CARIELE,                                1,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Soutmoor  (Alamie) ----------*/                                                 
 /* 501 */   { 0000,  0000,  REALM::CELESTIAL_JEWEL_OF_SARIMIE,             2,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
-/* 502 */   { 0000,  0000,  REALM::GHOERE,                                 2,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
+/* 502 */   { 0000,  0000,  REALM::GHOERE,                                 2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Traiward  (Alamie) ----------*/                                                 
 /* 503 */   { 0000,  0000,  REALM::ALAMIE,                                 2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
 /* 504 */   { 0000,  0000,  REALM::ENDIER_HEARTLANDS_OUTFITTERS,           0,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
@@ -617,7 +617,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /*---------- Ansien  (Elinie) ----------*/                                                   
 /* 522 */   { 0000,  0000,  REALM::ELINIE,                                 5,  CASTLE1_ICON, 0,0,0,0,0,1,0,20,  1,"ansie_tw", fERROR},
 /* 523 */   { 0000,  0000,  REALM::ELINIE,                                 3,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
-/* 524 */   { 0000,  0000,  REALM::HAELYNS_AEGIS,                          2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
+/* 524 */   { 0000,  0000,  REALM::HAELYNS_AEGIS,                          2,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
 /* 525 */   { 1305,  1226,  REALM::COERANYS,                               3,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  4, NULL     , fERROR},
 /* 526 */   { 1273,  1179,  REALM::POINTS_EAST_TRADING_GUILD,              5,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Chalsedon  (Elinie) ----------*/                                                
@@ -801,7 +801,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /* 688 */   { 0000,  0000,  REALM::TUARHIEVEL,                             5,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Cymryr  (Tuarhievel) ----------*/                                          
 /* 689 */   { 0000,  0000,  REALM::TUARHIEVEL,                             2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
-/* 690 */   { 0000,  0000,  REALM::TUARHIEVEL,                             5,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
+/* 690 */   { 0000,  0000,  REALM::TUARHIEVEL,                             5,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Dhoneaghmiere  (Tuarhievel) ----------*/                                   
 /* 691 */   { 0000,  0000,  REALM::TUARHIEVEL,                             2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
 /* 692 */   { 0000,  0000,  REALM::TUARHIEVEL,                             5,  SOURCE1_ICON, 0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
@@ -1004,7 +1004,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /* 867 */   { 0000,  0000,  REALM::COERANYS,                               4,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
 ///* 868 */   { 0000,  0000,  REALM::COERANYS,                               2,  LAW1_ICON,    0,0,0,0,0,0,1, 0,  2, NULL     , fERROR},
 /* 869 */   { 0000,  0000,  REALM::HAELYNS_AEGIS,                          2,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
-/* 870 */   { 0000,  0000,  REALM::GHOERE,                                 2,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
+/* 870 */   { 0000,  0000,  REALM::GHOERE,                                 2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
 /* 871 */   { 0000,  0000,  REALM::BARUKAZHIK,                             2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  0, NULL     , fERROR},
 /*---------- Deepshadow  (Coeranys) ----------*/                                        
 /* 872 */   { 0000,  0000,  REALM::COERANYS,                               2,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  1, NULL     , fERROR},
@@ -1025,7 +1025,7 @@ DEFINE_VECTOR_DATA_S(PLACE_TYPE, places, MAX_PLACES) = {
 /*---------- Ruorven  (Coeranys) ----------*/                                           
 /* 888 */   { 0000,  0000,  REALM::COERANYS,                               4,  CASTLE1_ICON, 0,0,0,0,0,1,0,29,  1,"rourv_mw", fERROR},
 /* 889 */   { 0000,  0000,  REALM::COERANYS,                               3,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  2, NULL     , fERROR},
-/* 890 */   { 0000,  0000,  REALM::HAELYNS_AEGIS,                          1,  LAW1_ICON,    0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
+/* 890 */   { 0000,  0000,  REALM::HAELYNS_AEGIS,                          1,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  3, NULL     , fERROR},
 /* 891 */   { 0000,  0000,  REALM::COERANYS,                               3,  TEMPLE1_ICON, 0,0,0,0,0,1,0, 0,  4, NULL     , fERROR},
 /* 892 */   { 0000,  0000,  REALM::POINTS_EAST_TRADING_GUILD,              2,  GUILD1_ICON, 0,0,0,0,0,1,0, 0,  5, NULL     , fERROR},
 /* 893 */   { 0000,  0000,  REALM::BARUKAZHIK,                             2,  GUILD1_ICON,  0,0,0,0,0,1,0, 0,  6, NULL     , fERROR},
