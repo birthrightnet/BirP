@@ -414,6 +414,26 @@ static void machine_pre_frame()
 {
 	static LONG prev_button = 0;
 
+#ifdef _WINDOWS
+	static LONG prev_presses = 0;
+
+	// Count a click only for a new press from Windows; under Wine the polled
+	// button state can lag it and read down twice (issue #148).
+	if(mouse_button != prev_button)
+	{
+		if(!mouse_button)
+			mouse_click = 0;
+
+		prev_button = mouse_button;
+	}
+	if(mouse_presses != prev_presses)
+	{
+		if(mouse_button)
+			mouse_click = 1;
+
+		prev_presses = mouse_presses;
+	}
+#else
 	if(mouse_button != prev_button)
 	{
 		if(mouse_button)
@@ -423,6 +443,7 @@ static void machine_pre_frame()
 
 		prev_button = mouse_button;
 	}
+#endif
 
 //	mouse_button = 0;		[GEH 9/26]
 

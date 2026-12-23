@@ -18,6 +18,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed one mouse click sometimes counting as two when the Windows game runs under Wine or Proton, which could open a list choice and close it again straight away. [#148](https://github.com/birthrightnet/BirP/issues/148)
+- Fixed the game test harness sometimes clicking where the pointer used to be on a busy machine. [#148](https://github.com/birthrightnet/BirP/issues/148)
 - Fixed thirteen starting holdings that were the wrong type, such as South Anuire Shipping's guild in Aerele set up as a source, and Giant's Fastness starting below its source's magic level. [#68](https://github.com/birthrightnet/BirP/issues/68)
 - Fixed the Windows game keeping a CPU core busy, even when idle on a menu or paused in the background. [#147](https://github.com/birthrightnet/BirP/issues/147)
 - Fixed realm spells being castable below the caster level the manual requires, for computer rulers too. [#91](https://github.com/birthrightnet/BirP/issues/91)

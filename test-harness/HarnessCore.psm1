@@ -186,14 +186,24 @@ public static class BirpHarness {
         return total == 0 ? 0.0 : (double)diff / total;
     }
 
+    // Move the real cursor and wait until Windows reports it there (within a pixel),
+    // moving it again if it lands late.
+    static void MoveCursorTo(int x, int y) {
+        for (int i = 0; i < 20; i++) {
+            SetCursorPos(x, y);
+            System.Threading.Thread.Sleep(120);
+            POINT now;
+            if (GetCursorPos(out now) && Math.Abs(now.X - x) <= 1 && Math.Abs(now.Y - y) <= 1) return;
+        }
+    }
+
     // Click at a client-space point: bring the window forward, move the real cursor,
-    // press and release the left button (the game polls cursor + async button state).
+    // then press and release the left button.
     public static void ClickClient(IntPtr h, int cx, int cy) {
         POINT p; p.X = cx; p.Y = cy; ClientToScreen(h, ref p);
         SetForegroundWindow(h);
         System.Threading.Thread.Sleep(250);
-        SetCursorPos(p.X, p.Y);
-        System.Threading.Thread.Sleep(120);
+        MoveCursorTo(p.X, p.Y);
         mouse_event(LEFTDOWN, 0, 0, 0, IntPtr.Zero);
         System.Threading.Thread.Sleep(80);
         mouse_event(LEFTUP, 0, 0, 0, IntPtr.Zero);
@@ -205,8 +215,7 @@ public static class BirpHarness {
         POINT p; p.X = cx; p.Y = cy; ClientToScreen(h, ref p);
         SetForegroundWindow(h);
         System.Threading.Thread.Sleep(250);
-        SetCursorPos(p.X, p.Y);
-        System.Threading.Thread.Sleep(120);
+        MoveCursorTo(p.X, p.Y);
         mouse_event(RIGHTDOWN, 0, 0, 0, IntPtr.Zero);
         System.Threading.Thread.Sleep(80);
         mouse_event(RIGHTUP, 0, 0, 0, IntPtr.Zero);
