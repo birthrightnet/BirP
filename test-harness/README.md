@@ -94,6 +94,13 @@ adds up every province's law, temple, guild and source levels. No province may
 hold more than its level, or more sources than its magic level. Needs a DEBUG
 WIN build.
 
+`realm-ally-triggers` covers computer allies declaring war
+([issue #96](https://github.com/birthrightnet/BirP/issues/96)). It starts an
+Expert game as Ilien and presses the F11 "Check ally triggers" action. For each
+realm, a trigger aimed at hated neighbours must pick nobody when every other
+realm is a full ally, and must pick a neighbour when every other realm is
+neutral. Needs a DEBUG WIN build.
+
 `level-items` covers items that raise a character's level
 ([issue #67](https://github.com/birthrightnet/BirP/issues/67)). It starts an
 adventure and presses the F11 "Check level items" action twice, once exploring

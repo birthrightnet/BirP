@@ -63,6 +63,7 @@ Added
 
 Fixed
 
+- A computer ally no longer tells you it declared war on you when your army stands on your shared border, and a full ally you act against now drops to a weaker alliance instead of taking revenge. (#96)
 - Under Wine or Proton, one mouse click no longer sometimes counts as two. (#148)
 - Some holdings on the starting map were the wrong type. For example, a shipping guild's holding in Aerele was a source. Thirteen are corrected, and Giant's Fastness gets the magic level its source needs. This applies to new games. (#68)
 - On Windows the game no longer keeps a CPU core busy on menus, or while paused in the background with Pause When Inactive on. (#147)

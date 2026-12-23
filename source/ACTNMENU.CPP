@@ -7886,6 +7886,14 @@ void WarDeclared(REALM::REALM_TYPE who, REALM::REALM_TYPE onWhom, BOOL fSend)
 	LONG	temp;
 	LONG	num_allies;
 
+	// A computer realm never declares war on a full ally; it would skip itself below.
+	if (!realm[who].mfIsPlayerCtrl() && AREFULLALLIES(who, onWhom))
+	{
+		logWarn("WarDeclared - %s will not declare war on its full ally %s",
+			realm[who].mfGetName(), realm[onWhom].mfGetName());
+		return;
+	}
+
 	if (fSend || onWhom == HomeRealm)
 		SendReportTo(onWhom, IMMEDIATE_NPC_DECLARE_WAR, who, 0, 0);
 
