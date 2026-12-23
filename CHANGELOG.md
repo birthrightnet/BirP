@@ -11,6 +11,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Added an F11 "Check ally triggers" debug action and a game test harness scenario that check no computer realm's triggers pick a full ally. [#96](https://github.com/birthrightnet/BirP/issues/96)
 - Added an F11 "Check holding limits" debug action and a game test harness scenario that check no province starts with more holding levels than it allows. [#68](https://github.com/birthrightnet/BirP/issues/68)
 - Added the BirP version to the main menu, under the Birthright title, and to the window's title bar (Windows), with game test harness checks for both. [#113](https://github.com/birthrightnet/BirP/issues/113)
 - Added a game test harness scenario that checks a low-level wizard can't cast the realm spells above his level. [#91](https://github.com/birthrightnet/BirP/issues/91)
@@ -18,6 +19,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Fixed
 
+- Fixed computer realms treating a full ally as a threat, so a full ally no longer announces a war that never starts and instead drops to a weaker alliance when you act against it. [#96](https://github.com/birthrightnet/BirP/issues/96)
 - Fixed one mouse click sometimes counting as two when the Windows game runs under Wine or Proton, which could open a list choice and close it again straight away. [#148](https://github.com/birthrightnet/BirP/issues/148)
 - Fixed the game test harness sometimes clicking where the pointer used to be on a busy machine. [#148](https://github.com/birthrightnet/BirP/issues/148)
 - Fixed thirteen starting holdings that were the wrong type, such as South Anuire Shipping's guild in Aerele set up as a source, and Giant's Fastness starting below its source's magic level. [#68](https://github.com/birthrightnet/BirP/issues/68)

@@ -169,6 +169,7 @@ USHORT			TargetPlace = 0;
 USHORT 	StartPlace = 0;
 USHORT			TargetUnit = 0;
 static REALM::REALM_TYPE		TestTargetRealm = REALM::NO_COUNTRY;
+static REALM::REALM_TYPE		WrongedByFullAlly = REALM::NO_COUNTRY;	// a full ally a trigger skipped after it wronged us
 static REALM::REALM_TYPE		TriggeredTargetRealm = REALM::NO_COUNTRY;
 static USHORT	cGroups;
 static LONG		strTargetProvince;
@@ -3858,6 +3859,19 @@ REALM::REALM_TYPE TestTriggers (USHORT Triggers)
 	#endif
 	#endif
 
+		// Our full allies never set off a trigger aimed at them.
+		{
+			REALM::REALM_TYPE const target = (TestTargetRealm) ? TestTargetRealm : i;
+			if ((TestTargetRealm || (Triggers & TEST_REALM_SPECIFIC))
+				&& target != CurrentRealm
+				&& AREFULLALLIES(CurrentRealm, target))
+			{
+				// A full ally that wronged us weakens the alliance instead (see DoNPCAction).
+				if ((Triggers & TEST_SCREWED) && target == i && WrongedByFullAlly == REALM::NO_COUNTRY)
+					WrongedByFullAlly = i;
+				goto NOT_TRGD;
+			}
+		}
 
 		if (TestTargetRealm)		// return the third party that's now the target
 			return TestTargetRealm;
@@ -4674,6 +4688,7 @@ NewMode:
 	// trigger conditions
 	//-------------------------------------------
 	TriggeredTargetRealm = REALM::NO_COUNTRY;
+	WrongedByFullAlly = REALM::NO_COUNTRY;
 	if (modeFromTrigger == FALSE)	// so we don't repeat the test if we've failed.
 	{
 		for (i=0;
@@ -4712,6 +4727,23 @@ NewMode:
 				#endif
 
 			}
+		}
+
+		// A full ally that wronged us gets a weaker alliance, not retaliation,
+		// which clears its wronged mark. Vassals and lieges are left alone.
+		if (WrongedByFullAlly != REALM::NO_COUNTRY
+			&& (RealmStatus[rlm][WrongedByFullAlly] & 0x0F) == STATUS_FULL_ALLIANCE)
+		{
+			REALM::REALM_TYPE const ally = WrongedByFullAlly;
+
+			logInfo("DoNPCAction - %s weakens its alliance with %s after being wronged",
+				realm[rlm].mfGetName(), realm[ally].mfGetName());
+			SetGameData(MP_REALMSTATUS, rlm, ally, STATUS_PERMISSIVE_ALLIANCE, FALSE);
+			if ((RealmStatus[ally][rlm] & 0x0F) > STATUS_PERMISSIVE_ALLIANCE)
+				SetGameData(MP_REALMSTATUS, ally, rlm,
+					(RealmStatus[ally][rlm] & 0x80) | STATUS_PERMISSIVE_ALLIANCE, FALSE);
+			if (ally == HomeRealm)
+				AddReport(IMMEDIATE_ALLIANCE_DEG, rlm, 0, 0);
 		}
 	}
 
@@ -5018,6 +5050,11 @@ CreateHldng:
 			if (FindFoe(rlm,action)) {logreroll(__LINE__); goto ReRoll_;}	// if already at war don't do again
 
 			// triggered action
+			// Never declare war on a full ally.
+			if (TriggeredTargetRealm != REALM::NO_COUNTRY && TriggeredTargetRealm != rlm
+					&& TriggeredTargetRealm < LAND_REALM_COUNT
+					&& AREFULLALLIES(rlm, TriggeredTargetRealm)) {logreroll(__LINE__); goto ReRoll_;}
+
 			if (TriggeredTargetRealm != REALM::NO_COUNTRY && TriggeredTargetRealm!=rlm
 					&& TriggeredTargetRealm < LAND_REALM_COUNT)
 			{
@@ -5042,7 +5079,8 @@ CreateHldng:
 			}
 
 			// check for previous at war status
-			if (npc_ai[rlm].OldAtWar && realm[npc_ai[rlm].OldAtWar].mfExists())
+			if (npc_ai[rlm].OldAtWar && realm[npc_ai[rlm].OldAtWar].mfExists()
+				&& !AREFULLALLIES(rlm, (REALM::REALM_TYPE) npc_ai[rlm].OldAtWar))
 			{
 				min = 39;
 				TargetRealm = (REALM::REALM_TYPE) npc_ai[rlm].OldAtWar;		// attack them again

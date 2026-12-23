@@ -32,6 +32,7 @@
 #include "light.h"
 #include "itemutil.hxx"
 #include "logger.h"
+#include "mapai.hxx"
 #include "memmanag.h"
 #include "places.hxx"
 #include "playstat.hxx"
@@ -139,7 +140,11 @@ enum DEBUG_TEST_ACTION
 
 	/* Check that no province holds more law, temple, guild or source levels
 	   than the province allows (issue 68). */
-	DEBUG_TEST_ACTION_CHECK_HOLDING_LIMITS
+	DEBUG_TEST_ACTION_CHECK_HOLDING_LIMITS,
+
+	/* Check that no computer realm's border trigger is aimed at a full ally
+	   (issue 96). */
+	DEBUG_TEST_ACTION_CHECK_ALLY_TRIGGERS
 };
 
 /* ========================================================================
@@ -2029,6 +2034,89 @@ static void DebugCheckHoldingLimits(char *cpMessage, LONG maxLen)
 		checked, over);
 }
 
+/* From mapai.cpp: the realm a trigger's tests pick out, or NO_COUNTRY. */
+REALM::REALM_TYPE TestTriggers(USHORT Triggers);
+
+/* ========================================================================
+	Function	- DebugCheckAllyTriggers
+	Description - For each realm, asks the trigger test "a hated neighbour"
+				  for a target, with the realm hating every other realm but
+				  itself. With every other realm made its full ally no realm
+				  may be picked; with every other realm neutral, a realm with
+				  neighbours must pick one of them. Logs each failure and a
+				  summary (issue 96), then puts every status and opinion back.
+	Parameters	- cpMessage : buffer that receives the result text.
+				  maxLen    : capacity of cpMessage in bytes.
+	Returns		- (void)
+	======================================================================== */
+static void DebugCheckAllyTriggers(char *cpMessage, LONG maxLen)
+{
+	REALM::REALM_TYPE const savedCurrent = CurrentRealm;
+	USHORT const tests = TEST_ADJACENT + TEST_HATED;
+	UBYTE	savedStatus[LAND_REALM_COUNT];
+	UBYTE	savedReaction[LAND_REALM_COUNT];
+	LONG	checked = 0;
+	LONG	failed = 0;
+	LONG	r, a;
+
+	for (r = REALM::FIRST_REALM; r < LAND_REALM_COUNT; ++r)
+	{
+		REALM::REALM_TYPE target;
+		BOOL hasNeighbour = FALSE;
+
+		if (!realm[r].mfExists())
+			continue;
+
+		for (a = REALM::FIRST_REALM; a < LAND_REALM_COUNT && !hasNeighbour; ++a)
+			if (a != r && TestAdjacent((REALM::REALM_TYPE)r, (REALM::REALM_TYPE)a))
+				hasNeighbour = TRUE;
+
+		for (a = 0; a < LAND_REALM_COUNT; ++a)
+		{
+			savedStatus[a] = RealmStatus[r][a];
+			savedReaction[a] = RealmReaction[r][a];
+			RealmReaction[r][a] = (a == r) ? 100 : 0;	/* hate everyone else */
+		}
+		CurrentRealm = (REALM::REALM_TYPE)r;
+
+		/* Every other realm a full ally: none may be picked. */
+		for (a = 0; a < LAND_REALM_COUNT; ++a)
+			RealmStatus[r][a] = STATUS_FULL_ALLIANCE;
+		target = TestTriggers(tests);
+		if (target != REALM::NO_COUNTRY)
+		{
+			++failed;
+			logInfo("[TEST] issue-96 FAIL %s: trigger aimed at its full ally %s",
+				realm[r].mfGetName(), realm[target].mfGetName());
+		}
+
+		/* Every other realm neutral: a realm with neighbours picks one. */
+		for (a = 0; a < LAND_REALM_COUNT; ++a)
+			RealmStatus[r][a] = (a == r) ? STATUS_FULL_ALLIANCE : STATUS_NEUTRAL;
+		target = TestTriggers(tests);
+		if (hasNeighbour && (target == REALM::NO_COUNTRY || target == (REALM::REALM_TYPE)r))
+		{
+			++failed;
+			logInfo("[TEST] issue-96 FAIL %s: trigger with no allies picked no neighbour",
+				realm[r].mfGetName());
+		}
+
+		for (a = 0; a < LAND_REALM_COUNT; ++a)
+		{
+			RealmStatus[r][a] = savedStatus[a];
+			RealmReaction[r][a] = savedReaction[a];
+		}
+		++checked;
+	}
+	CurrentRealm = savedCurrent;
+
+	logInfo("[TEST] issue-96 summary: %ld realms checked, %ld trigger targets wrong",
+		checked, failed);
+	snprintf(cpMessage, maxLen,
+		"Ally triggers: %ld realms checked, %ld targets wrong. See winbr.log.",
+		checked, failed);
+}
+
 /* -----------------------------------------------------------------------
    Win32 child-window control IDs used by the debug test window.
    Values are in the 4100 range to avoid collisions with any standard
@@ -2086,7 +2174,10 @@ enum
 	DBGWIND_CTL_CHECK_DROP_BTN = 4116,
 
 	/* "Check holding limits" push-button. */
-	DBGWIND_CTL_HOLDING_LIMITS_BTN = 4117
+	DBGWIND_CTL_HOLDING_LIMITS_BTN = 4117,
+
+	/* "Check ally triggers" push-button. */
+	DBGWIND_CTL_ALLY_TRIGGERS_BTN = 4118
 };
 
 /* TRUE once "BirpDebugTestWindow" has been successfully registered with
@@ -2240,6 +2331,12 @@ static LRESULT CALLBACK DebugWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 				WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
 				12, 584, 418, 24,
 				hwnd, (HMENU)DBGWIND_CTL_HOLDING_LIMITS_BTN, GetModuleHandle(NULL), NULL);
+
+			CreateWindowEx(0, "BUTTON",
+				"Check ally triggers - no realm targets its full allies (realm)",
+				WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+				12, 614, 418, 24,
+				hwnd, (HMENU)DBGWIND_CTL_ALLY_TRIGGERS_BTN, GetModuleHandle(NULL), NULL);
 			return 0;
 
 		case WM_COMMAND:
@@ -2338,6 +2435,12 @@ static LRESULT CALLBACK DebugWindowProc(HWND hwnd, UINT msg, WPARAM wParam, LPAR
 				DestroyWindow(hwnd);
 				return 0;
 			}
+			if (id == DBGWIND_CTL_ALLY_TRIGGERS_BTN)
+			{
+				gSelectedAction = DEBUG_TEST_ACTION_CHECK_ALLY_TRIGGERS;
+				DestroyWindow(hwnd);
+				return 0;
+			}
 			if (id == DBGWIND_CTL_CHECK_DROP_BTN)
 			{
 				gSelectedAction = DEBUG_TEST_ACTION_CHECK_LEVEL_DROP;
@@ -2425,7 +2528,7 @@ static DEBUG_TEST_ACTION DebugShowWindowAndGetSelection(char *cpItemName, LONG m
 	LONG x = CW_USEDEFAULT;
 	LONG y = CW_USEDEFAULT;
 	LONG width = 460;
-	LONG height = 670;
+	LONG height = 700;
 	RECT parentRect;
 
 	if (!DebugEnsureWindowClass())
@@ -2668,6 +2771,13 @@ void DebugShowTestWindow(LONG, LONG)
 		char message[256];
 
 		DebugCheckHoldingLimits(message, sizeof(message));
+		DebugShowResult("Debug Test", message);
+	}
+	else if (selectedAction == DEBUG_TEST_ACTION_CHECK_ALLY_TRIGGERS)
+	{
+		char message[256];
+
+		DebugCheckAllyTriggers(message, sizeof(message));
 		DebugShowResult("Debug Test", message);
 	}
 #else
