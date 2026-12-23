@@ -44,6 +44,7 @@ void AdvPrepCancel (LONG MenuCombo, LONG );
 void AdvPrepListSel (LONG MenuCombo, LONG );
 void AdvPrepListScroll (LONG MenuCombo, LONG ButtonVal);
 void AdvPrepReturn (LONG, LONG);
+void UnmountAdvResFile (void);
 
 
 #endif	// _ADVPREP_HXX

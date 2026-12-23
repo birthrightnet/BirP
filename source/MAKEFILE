@@ -518,6 +518,7 @@ ENGINE_OBJ =	&
 GAME_OBJ =	&
 	$(OBJD)\actions.obj &
 	$(OBJD)\actnmenu.obj &
+	$(OBJD)\advcont.obj &
 	$(OBJD)\adventur.obj &
 	$(OBJD)\advprep.obj &
 	$(OBJD)\ai_utils.obj &

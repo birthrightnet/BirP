@@ -169,6 +169,17 @@ extern "C" {
 	void SetRedrawMainMapLevel (void);
 }
 
+// A subset of ADV_SITE_SAVE because we're not storing fields only used for
+// custom adventures.
+typedef struct
+{
+	CSTRPTR name;
+	SHORT   difficulty;
+	BOOL    available;
+	LONG    realm;
+	SHORT   iPlaces;
+} ADV_SITE_SAVE;
+
 /* ------------------------------------------------------------------------
    Code
    ------------------------------------------------------------------------ */
@@ -353,17 +364,28 @@ void SaveGameFiles(FILE *fp)
     /*-------------------------------------------------------------------*/
     /* Save advsite[] */
 
-    run_timers();
-    size = sizeof(ADV_SITE);
-    count = MAX_SITES;
-    fwrite(&size, sizeof(LONG), 1, fp);
-    fwrite(&count, sizeof(LONG), 1, fp);
-    fwrite(advsite, size, count, fp);
+	run_timers();
+	{
+		ADV_SITE_SAVE *pAS = (ADV_SITE_SAVE *)buffer;
+		for (i = 0; i < MAX_SITES; i++)
+		{
+			pAS[i].name = advsite[i].name;
+			pAS[i].difficulty = advsite[i].difficulty;
+			pAS[i].available = advsite[i].available;
+			pAS[i].realm = advsite[i].realm;
+			pAS[i].iPlaces = advsite[i].iPlaces;
+		}
+	}
+	size = sizeof(ADV_SITE_SAVE);
+	count = MAX_SITES;
+	fwrite(&size, sizeof(LONG), 1, fp);
+	fwrite(&count, sizeof(LONG), 1, fp);
+	fwrite(buffer, size, count, fp);
 
-    /*-------------------------------------------------------------------*/
-    /* Save playerstats[]	*/
+	/*-------------------------------------------------------------------*/
+	/* Save playerstats[]	*/
 
-    StatWriteAllTo(fp);
+	StatWriteAllTo(fp);
 	run_timers();
 
 
@@ -762,7 +784,7 @@ void LoadGameFiles(FILE *fp)
 	fread(&size, sizeof(LONG), 1, fp);
 	fread(&count, sizeof(LONG), 1, fp);
 
-	if (size == sizeof(ADV_SITE) && count == MAX_SITES)  // not saved; reset
+	if (size == sizeof(ADV_SITE_SAVE) && count == MAX_SITES) // not saved; reset
 	{
 		LONG i, j;
 		for (i=0; i < REALM::REALM_COUNT; i++)
@@ -780,20 +802,20 @@ void LoadGameFiles(FILE *fp)
 		fread((char *)Tribute, size, count, fp);
 
 		run_timers();
-    	fread(&size, sizeof(LONG), 1, fp);
-    	assert(size == sizeof(ADV_SITE));
-    	fread(&count, sizeof(LONG), 1, fp);
-    	assert(count == MAX_SITES);
-    }
+		fread(&size, sizeof(LONG), 1, fp);
+		assert(size == sizeof(ADV_SITE_SAVE));
+		fread(&count, sizeof(LONG), 1, fp);
+		assert(count == MAX_SITES);
+	}
 
-    /*-------------------------------------------------------------------*/
-    /* Load advsite[].available */
+	/*-------------------------------------------------------------------*/
+	/* Load advsite[].available */
 
-    fread(buffer, size, count, fp);
+	fread(buffer, size, count, fp);
 
-    ADV_SITE *pAS = (ADV_SITE *) buffer;
-    for (i=0; i < MAX_SITES; i++)
-    {
+	ADV_SITE_SAVE *pAS = (ADV_SITE_SAVE *)buffer;
+	for (i=0; i < MAX_SITES; i++)
+	{
 		advsite[i].available = pAS[i].available;
 		if (newIPlaces)
 		{
