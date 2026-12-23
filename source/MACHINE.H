@@ -132,6 +132,7 @@ extern LONG			mouse_need_seg;
 extern LONG			mouse_found_seg;
 extern LONG			mouse_found_type;
 extern LONG			mouse_click;
+extern LONG			mouse_presses;		// presses from Windows (issue #148); Windows only
 extern SHORT		iDispBuffer;
 extern BOOL			fHighRes;
 extern SHORT		cursor_bitmap;		// mouse.c

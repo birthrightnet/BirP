@@ -63,6 +63,7 @@ Added
 
 Fixed
 
+- Under Wine or Proton, one mouse click no longer sometimes counts as two. (#148)
 - Some holdings on the starting map were the wrong type. For example, a shipping guild's holding in Aerele was a source. Thirteen are corrected, and Giant's Fastness gets the magic level its source needs. This applies to new games. (#68)
 - On Windows the game no longer keeps a CPU core busy on menus, or while paused in the background with Pause When Inactive on. (#147)
 - Realm spells now need the caster level the manual lists, and computer rulers follow the same rule. A spell your ruler isn't high enough level for is greyed out with the level it needs. Items that raise your level count. (#91)

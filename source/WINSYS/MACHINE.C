@@ -126,6 +126,7 @@ BOOL	fDrawing = FALSE;
 LONG fps;
 BOOL fQuitting = FALSE;
 BOOL fAppHasFocus = TRUE;
+LONG mouse_presses = 0;		// counts button presses from Windows; MAIN.CPP turns each into one click
 
 LONG	JoyXPos = 0;
 LONG	JoyYPos = 0;
@@ -842,6 +843,7 @@ LONG WINAPI MainWndProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
 //			break;
 
 		case WM_LBUTTONDOWN:
+		case WM_LBUTTONDBLCLK:		// a quick second click arrives as this instead
 //			GetClientRect(hwndApp, &rc);
 //			cursor_x = LOWORD(lParam);
 //			cursor_y = HIWORD(lParam);
@@ -851,9 +853,11 @@ LONG WINAPI MainWndProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
 //			cursor_y = cursor_y * WindowHeight / rc.bottom;
 //			need_cursor_draw = FALSE;
 			mouse_button = 1;
+			mouse_presses++;
 			return 0;
 
 		case WM_RBUTTONDOWN:
+		case WM_RBUTTONDBLCLK:
 //			GetClientRect(hwndApp, &rc);
 //			cursor_x = LOWORD(lParam);
 //			cursor_y = HIWORD(lParam);
@@ -863,6 +867,7 @@ LONG WINAPI MainWndProc( HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam )
 //			cursor_y = cursor_y * WindowHeight / rc.bottom;
 //			need_cursor_draw = FALSE;
 			mouse_button = 2;
+			mouse_presses++;
 			return 0;
 
 		case WM_MOUSEWHEEL:
